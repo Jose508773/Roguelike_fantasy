@@ -5,43 +5,76 @@
 <title>Thornfall • Endless Wilds</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at top,#243039,#0c1119 72%);color:#edd9a7;min-height:100vh;display:grid;place-items:center;font:16px Georgia,serif}
-main{width:min(96vw,116vh,1050px);padding:14px 0;text-align:center}
-header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-h1{font-size:clamp(21px,4vw,38px);margin:0;letter-spacing:.12em;text-shadow:0 3px #060710}
-small,button,footer,section{font: bold clamp(11px,1.45vw,15px) monospace}
-small{color:#89c6ae;letter-spacing:.1em}
-button{background:#1a252c;color:inherit;border:1px solid #796445;padding:9px;cursor:pointer}
-button:hover{background:#354446}
-section{padding:14px 0 10px}
-#life{color:#ff8278}
-#frame{position:relative;border:3px double #ac8955;box-shadow:0 10px 32px #0008}
-canvas{display:block;width:100%;image-rendering:pixelated;touch-action:none}
-#modal{position:absolute;inset:0;background:#080b14dc;display:grid;place-content:center;padding:8px;overflow:auto}
+body{margin:0;background:radial-gradient(ellipse,#352236,#100d19 68%,#06060c);min-height:100svh;display:grid;place-items:center;color:#f8e4b5;font:16px Georgia,serif}
+main{width:min(94vw,calc(157svh - 264px),1200px);min-width:min(94vw,580px);text-align:center;margin:15px 0}
+main:has(.ready){width:min(94vw,145svh,1280px)}
+main:has(.ready) :is(header,footer,#gear){display:none}
+header,footer,#gear{display:flex;align-items:center;justify-content:center;gap:12px}
+header{margin:0 3% 16px;justify-content:space-between}
+#zone{font-size:clamp(15px,2vw,23px);font-weight:bold;font-variant-numeric:tabular-nums;letter-spacing:2px}
+#zone small{display:block;font-size:10px;letter-spacing:3px;color:#dbad70}
+.meters{width:35%;font:bold 12px Georgia;text-align:left}
+#life,#stats{display:block;letter-spacing:1px;margin:3px 0}
+.track{padding:2px 4px;background:#362234;border:1px solid #bc8949;transform:skew(-24deg)}
+#health,#xp{height:7px;background:linear-gradient(#ffab89,#da3654 42%,#891538)}
+#xp{background:linear-gradient(#c3fffc,#2bb4bf 45%,#1e587a)}
+#frame{position:relative;box-shadow:0 0 0 2px #100818,0 0 0 4px #b58048,0 0 0 7px #2e1e29,0 0 0 8px #765335,0 20px 65px #000b}
+.corner{position:absolute;pointer-events:none;z-index:4;width:12%;filter:drop-shadow(1px 3px 2px #080513bd)}
+canvas{width:100%;display:block;image-rendering:pixelated;touch-action:none}
+#modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(#171228df,#080814ed);container-type:inline-size}
 #modal:empty{display:none}
-h2{margin:6px;font-size:clamp(18px,4vw,34px)}
-#modal button{margin:4px}
-p{margin:10px;color:#fae4af}
-footer{color:#9fafb0;justify-content:center;gap:16px}
-kbd{color:#ebd7a4}
-@media(max-width:640px){footer{gap:5px}p{font-size:14px}}
-#bar{background:#151623;height:7px;margin-bottom:6px}
-#xp{height:100%;background:linear-gradient(90deg,#527cf5,#77fff2)}
-#modal{z-index:2;background:#08101aeb}
-#modal b{display:block;font: bold 17px Georgia;color:#ffe394;margin:5px}
-#modal button{padding:12px;max-width:240px;line-height:1.4}
-#gear{font: bold 13px monospace;color:#8be1c5;margin:12px 0;min-height:18px}
-#modal button:hover{border-color:#f6d589;background:#284147}
-@media(max-width:680px){#modal{position:fixed}#modal button{padding:6px}main{width:99vw}}
+#modal.ready{background:linear-gradient(transparent 65%,#08091855);justify-content:flex-start;padding-top:6%}
+h2{margin:0;font-size:5cqw;letter-spacing:.06em;text-shadow:0 3px #673927,0 6px 12px black}
+.ready h2{font:bold 10.2cqw/.96 Georgia;letter-spacing:.045em;color:transparent;background:linear-gradient(#fffbe6 10%,#ffe4a0 44%,#c17a3e 51%,#ffe095 80%,#a86439);background-clip:text;filter:drop-shadow(0 2px #602532) drop-shadow(0 4px #160f23) drop-shadow(0 4px 6px #140e26);text-shadow:none}
+.ready p{margin:1.4cqw 0;font:bold 1.75cqw Georgia;letter-spacing:.44em;text-shadow:0 2px 3px #120e22;color:#ffedbb}
+.ready p:before,.ready p:after{content:'━━ ◆ ';letter-spacing:0;color:#eabd73;margin:0 1em}
+.ready p:after{content:' ◆ ━━'}
+p{font-size:1.8cqw;margin:1.5cqw 0 3cqw;color:#e0c7ae}
+button{position:relative;isolation:isolate;color:#ffe7ae;background:linear-gradient(#ffeba1,#995532 48%,#ffe28d);padding:10px 18px;border:none;cursor:pointer;font:bold 14px Georgia;clip-path:polygon(0 50%,7% 0,93% 0,100% 50%,93% 100%,7% 100%)}
+button:before{content:'';position:absolute;inset:2px;background:linear-gradient(#643143,#34192d 50%,#241124);clip-path:inherit;z-index:-1}
+button:hover,button:focus-visible{filter:brightness(1.4);transform:translateY(-2px)}
+#choices{display:flex;gap:1.6cqw;justify-content:center;max-width:94%}
+#choices button{font-size:1.58cqw;padding:1.4cqw 2.8cqw}
+.ready #choices{position:absolute;bottom:11.5%}
+.ready #choices button{font-size:2.2cqw;letter-spacing:.12em;text-transform:uppercase;padding:1.45cqw 4.4cqw;text-shadow:0 2px #260d1b}
+.ready button:before{background:linear-gradient(#ba4b43,#83253d 48%,#58112e 52%,#8f2532);inset:3px}
+.ready button b:before,.ready button b:after{content:'✦';margin:0 1.2cqw}
+.ready aside{position:absolute;bottom:4%;font:1.38cqw Georgia;color:#f0d5ae;letter-spacing:.06em}
+.loot #choices button{width:26cqw;clip-path:polygon(50% 0,88% 6%,100% 18%,100% 84%,89% 94%,50% 100%,11% 94%,0 84%,0 18%,12% 6%);padding:4cqw 2cqw 5cqw;line-height:1.4;font-weight:400;color:#e8dacf}
+.loot button:before{background:radial-gradient(ellipse at top,#40445e,#1a1426 72%)}
+.loot b{display:block;color:#ffda8c;font-size:1.94cqw;margin-bottom:.8cqw}
+.sigil{display:block;font:4cqw Georgia;color:#8af4dc;text-shadow:0 0 15px #3bcbb3}
+#gear{margin:18px 0 10px;flex-wrap:wrap;gap:8px;font:bold 13px Georgia}
+#gear span{background:linear-gradient(90deg,transparent,#422337,transparent);padding:3px 8px;border-bottom:1px solid #83513d}
+#gear i{font-style:normal;color:#83ead5;margin-right:6px}
+footer{color:#c3aca3;font-size:13px}
+@media(max-width:680px){header{margin:0 0 13px;gap:4px}#zone small{display:none}#zone,.meters,#goal,#pause{font-size:11px;letter-spacing:0}#pause{padding:7px}.meters{width:36%}footer{font-size:11px}#modal.loot{position:fixed;z-index:8}#modal.loot #choices{flex-direction:column}#modal.loot button{width:80cqw;font-size:3.5cqw}#modal.loot b,#modal.loot p{font-size:4cqw}.ready aside{font-size:2cqw}.ready #choices button{font-size:3cqw}}
 </style>
 <main>
-<header><h1>THORNFALL</h1><small id="zone">ENDLESS WILDS</small><button id="pause">Ⅱ Pause</button></header>
-<section><span id="life"></span><span id="stats"></span><span id="goal"></span></section>
-<div id="bar"><div id="xp"></div></div>
-<div id="frame"><canvas width="480" height="288" aria-label="Survival arena. Drag to run."></canvas><div id="modal"></div></div>
+<header>
+<div class="meters"><span id="life"></span><div class="track"><div id="health"></div></div><span id="stats"></span><div class="track"><div id="xp"></div></div></div>
+<div id="zone"></div><span id="goal"></span><button id="pause">Ⅱ Pause</button>
+</header>
+<div id="frame">
+<canvas width="480" height="288" aria-label="Survival arena. Drag to run."></canvas>
+<div id="modal"></div>
+<svg class="corner" viewBox="0 0 125 125" style="left:-2%;top:-3.33%;transform:scale(1,1)"><use href="#thorn"/></svg>
+<svg class="corner" viewBox="0 0 125 125" style="right:-2%;top:-3.33%;transform:scale(-1,1)"><use href="#thorn"/></svg>
+<svg class="corner" viewBox="0 0 125 125" style="left:-2%;bottom:-3.33%;transform:scale(1,-1)"><use href="#thorn"/></svg>
+<svg class="corner" viewBox="0 0 125 125" style="right:-2%;bottom:-3.33%;transform:scale(-1,-1)"><use href="#thorn"/></svg>
+</div>
 <div id="gear"></div>
 <footer>WASD / Arrows or drag to run · Auto-fire · 1–3 Choose relic · Esc Pause</footer>
 </main>
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0ab"/><stop offset=".38" stop-color="#e3a957"/><stop offset=".62" stop-color="#774124"/><stop offset="1" stop-color="#f5c978"/></linearGradient>
+<g id="spur" stroke="#43202a" stroke-width="1">
+<path fill="url(#gold)" d="M16 16L40 2 35 14 61 8 53 15 125 17 80 23 70 20 90 33 50 22 61 39 34 27 18 55Z"/>
+<path fill="#41202c" d="M27 19L50 17 39 20 51 29Z"/><path fill="#fff2bb" stroke="none" d="M25 16L38 6 32 16 54 11 40 16 102 17 25 19Z"/>
+</g><g id="thorn"><use href="#spur"/><use href="#spur" transform="matrix(0 1 1 0 0 0)"/>
+<path d="M2 2L29 13 42 42 13 29Z" fill="url(#gold)" stroke="#341828" stroke-width="2"/>
+<path d="M9 9L26 16 34 34 16 26Z" fill="#86173d" stroke="#512030" stroke-width="2"/><path d="M10 10L26 16 21 21 16 26Z" fill="#ff5060"/><path d="M12 12L21 16 17 18Z" fill="#ffe9ae"/></g>
+</defs></svg>
 <script>
 'use strict'
 const $=id=>document.getElementById(id), board=document.querySelector('canvas'), c=board.getContext('2d')
@@ -142,15 +175,17 @@ function start(){
  resume();announce('Gather gems • Hunt the Crown every minute')
  for(let i=0;i<9;i++)summon(false,85+i*13)
 }
-function resume(){mode='run';$('modal').innerHTML='';choices=[];keys.clear();stick=null}
+function resume(){mode='run';$('modal').className='';$('modal').innerHTML='';choices=[];keys.clear();stick=null}
 function menu(state,title,sub,options){
  mode=state;stick=null;keys.clear()
  const el=$('modal')
- el.innerHTML='<h2>'+title+'</h2><p>'+sub+'</p>'
+ el.className=state
+ el.innerHTML='<h2>'+title+'</h2><p>'+sub+'</p><div id="choices"></div>'+(state==='ready'?'<aside>WASD or drag to move &nbsp; ◆ &nbsp; Auto-fire &nbsp; ◆ &nbsp; Gather gems to level up</aside>':'')
  choices=options.map(([label,fn],i)=>{
   const b=document.createElement('button')
-  b.innerHTML='<b>'+(i+1)+' · '+label+'</b>'
-  b.onclick=fn;el.append(b);return b
+  const icon=symbols[relics.findIndex(r=>label.startsWith(r[0]))]||'✦'
+  b.innerHTML=(state==='loot'?'<span class="sigil">'+icon+'</span>':'')+'<b>'+(state==='ready'?'':(i+1)+' · ')+label+'</b>'
+  b.onclick=fn;$('choices').append(b);return b
  })
 }
 function pause(){
@@ -311,17 +346,29 @@ function terrain(left,top){
  for(let j=Math.floor(top/24);j<=Math.floor(top/24)+14;j++)
  for(let i=Math.floor(left/24);i<=Math.floor(left/24)+20;i++){
   const x=i*24,y=j*24,h=Math.abs(Math.floor(Math.sin(i*317+j*791+12)*1000009))
-  const path=Math.abs(j-16*Math.round(j/16)-Math.round(Math.sin(i*.32)*2))<1.5||Math.abs(i%19)===0
+  
   const dark=Math.sin(i*.26)+Math.sin(j*.38)>.85
-  const ground=path?['#615647','#635949','#675c4b']:dark?['#203d3c','#223f40','#23423f']:['#294c41','#2a4e42','#2a4c40']
+  const ground=dark?['#192944','#1b2b43','#1d3047']:['#203c49','#233f4a','#223d48']
   rect(x,y,24,24,ground[h%3])
   for(let k=1;k<8;k++){
    const a=x+h*k%22,b=y+(h>>k)%22
-   rect(a,b,2+h%3,1,path?'#493f39':dark?'#2b5249':'#37634d')
-   if(k===2&&!path){rect(a,b-2,1,3,'#64905b');rect(a+2,b-1,1,2,'#527e50')}
+   rect(a,b,2+h%3,1,dark?'#2b5249':'#37634d')
+   if(k===2){rect(a,b-2,1,3,'#64905b');rect(a+2,b-1,1,2,'#527e50')}
   }
-  if(path){
-   if(h%3===0){rect(x+4,y+9,13,6,'#413b37');rect(x+4,y+8,13,5,'#88775f');rect(x+5,y+8,9,1,'#a79470')}
+  let onRoad=false
+  for(let a=0;a<24;a+=4){
+   const yy=y+a,center=24*Math.round(i/19)*19+9*Math.sin(yy*.018)
+   const cross=24*Math.round(j/16)*16+40*Math.sin(x*.013)
+   for(let b=0;b<24;b+=4){
+    const edge=Math.min(Math.abs(yy-cross-13*Math.cos(x*.013)*b/24)-21,Math.abs(x+b-center)-12)
+    if(edge<(h+a*7+b*13)%9-4){
+     onRoad=true
+     rect(x+b,yy,4,4,edge>-6?'#384052':['#484455','#4d4354','#504654'][(a+b+h)%3])
+    }
+   }
+  }
+  if(onRoad){
+   if(h%3===0){rect(x+4,y+9,10,4,'#413b37');rect(x+4,y+8,10,3,'#70617a');rect(x+5,y+8,6,1,'#ad8f89')}
   }else if(h%10===0)trees.push([x+11,y+16,h])
   else if(h%13===0)sprite('shroom',x+9,y+14)
   else if(h%7===0)for(let a=0;a<3;a++){
@@ -331,8 +378,16 @@ function terrain(left,top){
  for(const [x,y,h] of trees){
   rect(x-12,y-4,26,6,'#193337')
   if(h%40===0){
+   const glow=c.createRadialGradient(x,y-10,1,x,y-10,28)
+   glow.addColorStop(0,'#45fff980');glow.addColorStop(1,'#45fff900')
+   rect(x-28,y-38,56,56,glow)
    rect(x-6,y-19,12,19,'#354450');rect(x-5,y-19,7,17,'#617274')
    rect(x-7,y-20,14,4,'#829187');rect(x-2,y-13,2,7,'#78dfc4');rect(x-4,y-11,6,2,'#78dfc4')
+   continue
+  }
+  if(h%30===0){
+   pine(x,y,44,'#121d35');pine(x,y-5,39,'#433467');pine(x,y-12,32,'#714378')
+   for(let k=0;k<16;k++)rect(x-6+k*13%14,y-14-h*k%21,2,1,'#c07093')
    continue
   }
   rect(x-3,y-14,6,14,'#422f2b');rect(x-2,y-10,2,8,'#81523a')
@@ -341,6 +396,11 @@ function terrain(left,top){
    rect(x-w-1,b,2*w+2,5,'#142d32')
    rect(x-w,b,2*w,3,['#185044','#20634e','#34805a'][a])
    rect(x-w,b,w,2,['#2f674a','#478453','#699954'][a])
+   if(k>1){
+    rect(x-w-1,b+1,3,2,'#458369')
+    rect(x+w-2,b+2,4,2,'#183c40')
+    rect(x-w+h%4,b,2,1,'#95ac65')
+   }
   }
  }
 }
@@ -371,7 +431,79 @@ function actor(u){
  c.restore()
 }
 function clockText(){return [Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')}
+const symbols=['☀','⚔','❄','ϟ','♨','✧','♥','⌛']
+function pine(x,y,h,col){
+ rect(x-1,y-h,3,h,col)
+ for(let j=0;j<7;j++){
+  const base=y-h+j*h*.11
+  for(let k=0;k<h*.25;k++){
+   const w=Math.round((j+2)*k*.11+Math.sin(j+k+x))
+   rect(x-w,base+k,2*w+1,1,col)
+  }
+ }
+}
+function titleScene(){
+ const now=performance.now()/1000
+ const sky=['#100f24','#17152e','#211c40','#302452','#483060','#673968','#924668','#bc5969','#ee796c','#ffac72','#ffca81']
+ for(let y=0;y<210;y++)rect(0,y,480,1,sky[Math.min(10,Math.floor(y/17))])
+ for(let i=0;i<155;i++){
+  const x=(i*317)%480,y=(i*i*23)%125
+  rect(x,y,1,1,Math.sin(now+i)>.4?'#ffdda5':'#9b82a1')
+ }
+ for(let j=-29;j<=29;j++){
+  const w=Math.round(Math.sqrt(850-j*j))
+  rect(112-w,125+j,2*w,1,j<0?'#fff2c2':'#ffdd9b')
+ }
+ for(let i=0;i<60;i++){
+  const y=98+i*7%81,x=(i*89+now*1.7)%570-90
+  rect(x,y,12+i%43,1+i%3,i%2?'#ffd69b4d':'#7726544d')
+ }
+ for(let layer=0;layer<3;layer++){
+  for(let x=0;x<480;x++){
+   const a=x+layer*95
+   const y=146+layer*17+Math.sin(a*.03)*13+Math.sin(a*.076)*5+Math.sin(a*.31)*2
+   rect(x,y,1,220-y,['#9b4e68','#623963','#362949'][layer])
+  }
+ }
+ for(let i=0;i<75;i++)pine(i*7,197+Math.sin(i*.21)*9,12+i%13,'#2b213e')
+ for(let x=0;x<480;x++){
+  const y=164+Math.abs(x-363)*.45+Math.sin(x*.12)*3
+  if(y<234)rect(x,y,1,235-y,'#211934')
+ }
+ function tower(x,y,w,h){
+  rect(x-w,y,w*2,h,'#19152f');rect(x-w,y,3,h,'#503052')
+  rect(x-w-2,y-4,w*2+4,6,'#201735')
+  for(let j=0;j<w*3;j++){
+   const a=Math.floor(j/3)
+   rect(x-a,y-w*3+j,2*a+1,1,'#1c1633')
+   rect(x-a,y-w*3+j,1,1,'#a54862')
+  }
+  rect(x,y-w*3-9,1,12,'#201732')
+  for(let i=0;i<w*2;i++)rect(x-i,y-w*3-9+Math.sin(i*.4+now)*1.3,1,5-i/w*2,'#ac2649')
+  for(let i=0;i<3;i++)for(let j=-1;j<2;j++)if((i+j+x)%3)rect(x+j*4,y+6+i*11,1,4,'#ffc076')
+ }
+ tower(361,111,10,65);tower(381,129,7,50);tower(341,138,7,40)
+ rect(324,155,77,22,'#1c1633')
+ for(let i=0;i<14;i++)rect(324+i*6,152,3,4,'#1c1633')
+ tower(324,149,5,30);tower(398,148,6,42);tower(367,144,8,40)
+ for(let x=0;x<480;x++){
+  const y=215-Math.abs(x-240)*.18+Math.sin(x*.054)*5
+  rect(x,y,1,290-y,'#0e0f20')
+ }
+ for(let i=0;i<19;i++){
+  const h=114-i*5+17*Math.sin(i*3)
+  pine(i*9,193+i*2,h,'#0e0f20');pine(480-i*9,202+i*2,h,'#0e0f20')
+ }
+ c.save();c.translate(240,209);c.scale(2,2)
+ for(let i=0;i<17;i++)rect(-5-i,-11+i*.35+Math.sin(i*.4+now*4),1,10-i*.5,i%3?'#a92543':'#d23b44')
+ sprite('knight',0,0);sprite('blade',8,-1);c.restore()
+ for(let i=0;i<75;i++){
+  const x=(i*97+Math.sin(now+i)*6)%480,y=286-(i*43+now*8)%105
+  rect(x,y,1+i%2,1+i%2,i%2?'#fda746':'#f65644')
+ }
+}
 function draw(){
+ if(mode==='ready')return titleScene()
  const left=Math.round(p.x)-240,top=Math.round(p.y)-144
  c.save();c.translate(-left,-top);terrain(left,top)
  for(const g of drops){
@@ -397,6 +529,7 @@ function draw(){
  }
  c.globalAlpha=1
  for(const u of mobs)if(Math.abs(u.x-p.x)<260&&Math.abs(u.y-p.y)<170)actor(u)
+ for(let i=0;i<60;i++)rect(left+(i*71+Math.sin(t+i)*5)%480,top+288-(i*17+t*8)%288,1,1,Math.sin(t*3+i)>.2?'#e2df9b':'#7ac7b1')
  actor(p)
  blades((b,a)=>{c.save();c.translate(Math.round(b.x),Math.round(b.y));c.rotate(a+1.57);sprite('blade',0,5,2);c.restore()})
  for(const b of shots){
@@ -404,16 +537,21 @@ function draw(){
  }
  rect(p.x-11,p.y+12,22,3,'#121524');rect(p.x-10,p.y+13,20*p.hp/p.max,1,'#84f28d')
  c.restore()
+ const mist=c.createRadialGradient(240,144,95,240,144,285)
+ mist.addColorStop(0,'#080a2400');mist.addColorStop(1,'#09041ab0')
+ rect(0,0,480,288,mist)
  if(stick){circle(stick.x,stick.y,18,'#ffffff88');circle(stick.x+stick.dx*15,stick.y+stick.dy*15,7,'#ffe7ab')}
  if(t<until){
   c.font='bold 11px monospace';c.textAlign='center';rect(101,9,278,19,'#08111bc9');c.fillStyle='#ffdf99';c.fillText(toast,240,22)
  }
- $('zone').textContent='ENDLESS WILDS · '+clockText()
+ $('zone').innerHTML='<small>ENDLESS WILDS</small>'+clockText()
+ $('health').style.width=100*p.hp/p.max+'%'
  $('life').textContent='♥ '+Math.ceil(p.hp)+' / '+p.max
  $('stats').textContent='LV '+level+' · '+Math.floor(xp)+' / '+need+' XP'
  $('goal').textContent=kills+' slain'
  $('xp').style.width=Math.min(100,xp*100/need)+'%'
- $('gear').textContent=gear.map((n,i)=>n?relics[i][0]+' '+n:'').filter(Boolean).join('  •  ')
+ const items=gear.map((n,i)=>n?'<span><i>'+symbols[i]+'</i>'+relics[i][0]+' '+n+'</span>':'').join('')
+ if($('gear').innerHTML!==items)$('gear').innerHTML=items
 }
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return
@@ -449,7 +587,7 @@ function frame(now){
  draw();requestAnimationFrame(frame)
 }
 start()
-menu('ready','Endless Wilds','Run with WASD, arrows or drag. Your knight fires automatically.<br>Collect glowing gems to upgrade relics and survive the horde.',[['Begin hunt',resume]])
+menu('ready','THORNFALL','ENDLESS WILDS',[['Begin hunt',resume]])
 requestAnimationFrame(frame)
 </script>
 </html>
