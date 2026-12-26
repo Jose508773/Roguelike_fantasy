@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Thornfall • The Hollow Crown</title>
+<title>Thornfall • Endless Wilds</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at top,#243039,#0c1119 72%);color:#edd9a7;min-height:100vh;display:grid;place-items:center;font:16px Georgia,serif}
@@ -25,20 +25,28 @@ p{margin:10px;color:#fae4af}
 footer{color:#9fafb0;justify-content:center;gap:16px}
 kbd{color:#ebd7a4}
 @media(max-width:640px){footer{gap:5px}p{font-size:14px}}
+#bar{background:#151623;height:7px;margin-bottom:6px}
+#xp{height:100%;background:linear-gradient(90deg,#527cf5,#77fff2)}
+#modal{z-index:2;background:#08101aeb}
+#modal b{display:block;font: bold 17px Georgia;color:#ffe394;margin:5px}
+#modal button{padding:12px;max-width:240px;line-height:1.4}
+#gear{font: bold 13px monospace;color:#8be1c5;margin:12px 0;min-height:18px}
+#modal button:hover{border-color:#f6d589;background:#284147}
+@media(max-width:680px){#modal{position:fixed}#modal button{padding:6px}main{width:99vw}}
 </style>
 <main>
-<header><h1>THORNFALL</h1><small id="zone"></small><button id="pause">Ⅱ Menu</button></header>
+<header><h1>THORNFALL</h1><small id="zone">ENDLESS WILDS</small><button id="pause">Ⅱ Pause</button></header>
 <section><span id="life"></span><span id="stats"></span><span id="goal"></span></section>
-<div id="frame"><canvas width="420" height="260" aria-label="Dungeon board. Tap a direction from your knight to step or strike."></canvas><div id="modal"></div></div>
-<p id="log" aria-live="polite"></p>
-<footer><span><kbd>WASD / ↑↓←→</kbd> Move & strike</span><button id="cast">Q · Nova</button><button id="heal">E · Flask</button><button id="wait">Space · Wait</button></footer>
+<div id="bar"><div id="xp"></div></div>
+<div id="frame"><canvas width="480" height="288" aria-label="Survival arena. Drag to run."></canvas><div id="modal"></div></div>
+<div id="gear"></div>
+<footer>WASD / Arrows or drag to run · Auto-fire · 1–3 Choose relic · Esc Pause</footer>
 </main>
 <script>
 'use strict'
 const $=id=>document.getElementById(id), board=document.querySelector('canvas'), c=board.getContext('2d')
 const rand=n=>Math.floor(Math.random()*n), pick=a=>a[rand(a.length)]
-const dirs=[[1,0],[-1,0],[0,1],[0,-1]], key=(x,y)=>x+21*y
-const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const palette={k:'#101422',s:'#47506b',b:'#8295ac',w:'#dce6dc',i:'#fff7ce',r:'#af324c',R:'#ff6551',g:'#d58b38',y:'#ffdd72',t:'#35bfaa',a:'#93ffda',v:'#8146a1',p:'#e790ec',l:'#638f51',L:'#b4d862'}
 const art={
 knight:[
@@ -107,254 +115,341 @@ function sprite(name,x,y,z=1,flash=false){
   if(ch!=='.')rect(left+i*z-1+layer,top+j*z-1+layer,z+2-2*layer,z+2-2*layer,layer?(flash?'white':palette[ch]):palette.k)
  }))
 }
-let hero,enemies,items,walls,depth,kills,mode,time=0,fx=[],turn,seed
-const names=['Briar Hollow','Mosslight Keep','The Drowned Hall','Violet Crypt','Throne of Ash']
-function newRun(){
- hero={x:2,y:6,hp:16,max:16,power:3,flasks:2,cd:0,magic:5,delay:6}
- depth=kills=0
- floor()
-}
-function open(x,y){return x>0&&x<20&&y>0&&y<12&&!walls.has(key(x,y))}
-function paths(){
- const queue=[hero], map=new Map([[key(hero.x,hero.y),0]])
- for(const u of queue)for(const [dx,dy] of dirs){
-  const x=u.x+dx,y=u.y+dy,k=key(x,y)
-  if(open(x,y)&&!map.has(k)){map.set(k,map.get(key(u.x,u.y))+1);queue.push({x,y})}
- }
- return map
-}
-function floor(){
- depth++;mode='play';$('modal').innerHTML='';seed=rand(9999);turn=0;fx=[]
- Object.assign(hero,{x:2,y:6,cd:0})
- enemies=[];items=[]
- do{
-  walls=new Set()
-  for(let i=0;i<12;i++){
-   const x=4+rand(13),y=1+rand(11)
-   for(let j=0;j<3;j++)if(y+j<12&&y+j!==6)walls.add(key(x,y+j))
-  }
- }while(paths().size+walls.size!==209)
- function spot(min,max){
-  let p
-  do{p={x:min+rand(max-min+1),y:1+rand(11)}}while(!open(p.x,p.y)||[...items,...enemies,hero].some(u=>!dist(u,p)))
-  return p
- }
- if(depth===5)enemies.push({x:16,y:6,type:'king',hp:30,max:30})
- for(let i=0;i<(depth===5?4:3+depth);i++){
-  const type=i%3===1?'wisp':'slime',hp=type==='wisp'?4+depth:2+depth
-  enemies.push({...spot(7,18),type,hp,max:hp})
- }
- items.push({...spot(3,6),type:'chest'},{...spot(8,16),type:'flask'})
- show('Find the golden chest for a blessing. Defeat every foe to open the arch.')
-}
-function show(msg){
- $('zone').textContent='0'+depth+' / 05 · '+names[depth-1].toUpperCase()
- $('life').textContent='♥ '+hero.hp+' / '+hero.max+' HP'
- $('stats').textContent='⚔ '+hero.power+' ATK   ✦ '+hero.magic+' NOVA'
- $('goal').textContent=enemies.length?enemies.length+' foes left':'Exit →'
- $('cast').textContent='Q · Nova '+(hero.cd||'✦')
- $('heal').textContent='E · Flask ×'+hero.flasks
- $('log').textContent=msg
-}
-function menu(state,title,desc,choices){
- mode=state
- const m=$('modal')
- m.innerHTML='<h2>'+title+'</h2><p>'+desc+'</p>'
- for(const [label,fn] of choices){
-  const b=document.createElement('button');b.textContent=label;b.onclick=fn;m.append(b)
- }
-}
-function resume(){mode='play';$('modal').innerHTML=''}
-$('pause').onclick=()=>{
- if(mode==='pause')resume()
- else if(mode==='play')menu('pause','Paused','Step into foes to strike. Nova hits within 3 steps. Flasks restore 8 HP. Red tiles warn of a royal smash.',[['Resume',resume],['Restart run',newRun]])
-}
-function burst(u,color,n=12){
- for(let i=0;i<n;i++)fx.push({x:u.x*20+10,y:u.y*20+9,t:time,color,dx:rand(33)-16,dy:rand(28)-20})
-}
-function move(u,x,y){
- Object.assign(u,{fromX:u.x,fromY:u.y,x,y,start:time})
-}
-function hit(u,d){
- u.hp=Math.max(0,u.hp-d);u.flash=time+120;burst(u,'#ff956d')
- if(!u.hp&&u!==hero){kills++;enemies.splice(enemies.indexOf(u),1)}
-}
-function act(dx,dy,skill){
- if(mode!=='play')return
- let msg='',loot=false
- if(skill==='nova'){
-  if(hero.cd)return show('Nova needs '+hero.cd+' more turns.')
-  const targets=enemies.filter(u=>dist(u,hero)<=3)
-  if(!targets.length)return show('Move within 3 steps of a foe to cast Nova.')
-  targets.forEach(u=>hit(u,hero.magic))
-  hero.cd=hero.delay+1;fx.push({ring:true,x:hero.x*20+10,y:hero.y*20+10,t:time})
-  msg='Nova struck '+targets.length+'!'
- }else if(skill==='heal'){
-  if(!hero.flasks||hero.hp===hero.max)return show(hero.flasks?'Already at full health.':'No flasks left.')
-  hero.flasks--;hero.hp=Math.min(hero.max,hero.hp+8);burst(hero,'#82ffbd');msg='Flask used.'
- }else if(dx||dy){
-  const x=hero.x+dx,y=hero.y+dy
-  if(!open(x,y))return
-  const foe=enemies.find(u=>u.x===x&&u.y===y)
-  if(foe){
-   hit(foe,hero.power);Object.assign(hero,{swing:time+155,dx,dy})
-   msg=foe.hp?'Strike for '+hero.power+'.':'Foe slain.'
-  }else{
-   move(hero,x,y)
-   const item=items.find(u=>!dist(u,hero))
-   if(item){
-    items.splice(items.indexOf(item),1);burst(hero,'#ffdc79')
-    if(item.type==='chest')loot=true
-    else{hero.flasks++;msg='Picked up a flask.'}
-   }
-  }
- }
- turn++;hero.cd=Math.max(0,hero.cd-1)
- const map=paths(),before=hero.hp
- for(const u of enemies){
-  const d=dist(u,hero)
-  if(u.warn){
-   if(dist(u.warn,hero)===0)hit(hero,5)
-   burst(u.warn,'#fa5840',36);u.warn=null;continue
-  }
-  if(u.type==='king'&&turn%4===0&&d<=5){u.warn={x:hero.x,y:hero.y};msg='Royal smash! Leave the red tile or take 5 damage.';continue}
-  if(d===1){hit(hero,u.type==='king'?3:u.type==='wisp'?2:1);continue}
-  if(d>7&&turn<20||u.type==='slime'&&turn%2)continue
-  const score=p=>map.get(key(p.x,p.y))
-  const next=dirs.map(([a,b])=>({x:u.x+a,y:u.y+b})).filter(p=>score(p)<score(u)&&!enemies.some(v=>!dist(v,p))).sort((a,b)=>score(a)-score(b))[0]
-  if(next)move(u,next.x,next.y)
- }
- if(before>hero.hp)msg+=' Lost '+(before-hero.hp)+' HP.'
- show(msg||(!enemies.length?'The eastern arch is open. Step into the light.':'Reach the arch on the right. Clear the hall to unlock it.'))
- if(!hero.hp||depth===5&&!enemies.length)return menu('end',hero.hp?'The crown is yours':'Fallen in '+names[depth-1],kills+' foes slain · Depth '+depth+' of 5',[['New run',newRun]])
- if(!enemies.length&&hero.x===19&&hero.y===6){
-  hero.hp=Math.min(hero.max,hero.hp+4);floor();return
- }
- if(loot){
-  function bless(fn){return ()=>{fn();resume();show('Blessing received.')}}
-  menu('loot','A woodland blessing','Choose one for the rest of this run.',[
-   ['Fang · +2 attack',bless(()=>hero.power+=2)],
-   ['Oak · +6 max HP & full heal',bless(()=>hero.hp=hero.max+=6)],
-   ['Star · +4 Nova damage',bless(()=>hero.magic+=4)]])
- }
-}
-function glow(x,y,r,color){
- const g=c.createRadialGradient(x,y,0,x,y,r)
- g.addColorStop(0,color);g.addColorStop(1,'transparent');rect(x-r,y-r,2*r,2*r,g)
-}
-function tile(i,j){
- const x=i*20,y=j*20,h=Math.abs(Math.floor(Math.sin(seed+key(i,j)*33)*123456)),t=time/220
- const stone=['#33444a','#37474c','#36484c','#314248','#354548']
- rect(x,y,20,20,'#23313b')
- rect(x,y,19,19,stone[h%5]);rect(x+1,y,17,1,'#48585a')
- for(let a=1;a<6;a++)rect(x+h*a%17,y+(h>>a)%18,2,1,a%2?'#425458':'#293940')
- if(h%7===0){
-  rect(x+3,y+8,4,1,'#26343b');rect(x+6,y+6,2,2,'#26343b');rect(x+8,y+5,6,1,'#26343b')
- }
- if(!open(i,j)){
-  rect(x,y-5,20,25,'#121b29')
-  for(let a=0;a<2;a++){
-   rect(x+1,y+4+a*7,18,6,a?'#273144':'#354056')
-   rect(x+5+h%10,y+4+a*7,1,6,'#192433')
-  }
-  rect(x,y-4,19,10,'#4a5768');rect(x+1,y-4,17,2,'#78848a')
-  rect(x,y+5,19,2,'#141e2b')
-  for(let a=0;a<7;a++){
-   const l=x+(h>>a)%17,b=y-3+(h*a)%7
-   rect(l,b,3,3+h*a%10,'#21433f');rect(l,b,3,3,'#487553');rect(l,b,2,1,'#86a75b')
-  }
-  if(j===0||j===12||i===0||i===20){
-   for(let a=0;a<12;a++){
-    const l=x+h*a%18,b=y+(h>>a)%15
-    rect(l-2,b,7,6,'#10262d');rect(l-2,b-2,6,5,a%2?'#21433f':'#275145');rect(l,b-2,3,1,'#497452')
-   }
-  }else if(h%4===0)sprite('shroom',x+6,y+19)
- }else if(h%5===0){
-  for(let a=0;a<4;a++){
-   rect(x+3+a*3,y+12-h*a%4,2,3,'#63915e')
-   if(a===2)rect(x+9,y+10-h*a%4,2,2,'#f9c57e')
-  }
- }
-}
-function draw(now){
- time=now
- const t=time/300
- for(let j=0;j<13;j++)for(let i=0;i<21;i++)tile(i,j)
- const locked=enemies.length>0
- rect(378,106,24,34,'#111b29');rect(382,102,16,5,'#111b29')
- for(let a=0;a<5;a++){
-  rect(375,107+a*7,5,6,'#849298');rect(400,107+a*7,5,6,'#849298')
-  rect(380+a*4,103,3,5,'#adb29d')
-  if(locked)rect(381+a*4,108,2,31,'#62536a')
- }
- if(!locked){rect(381,109,18,30,'#62decc');glow(390,125,38,'#87ffebcc')}
- rect(387,116,6,6,locked?'#f75f54':'#ffffff')
- for(const x of [30,110,310,390])for(const y of [18,235]){
-  rect(x-3,y,6,8,'#171926');rect(x-4,y,8,2,'#eda84f')
-  rect(x-3,y-7,6,7,'#f45835');rect(x-1,y-10+Math.sin(t*3+x)*2,3,10,'#ffa832')
-  rect(x-1,y-5,3,5,'#fff6b1');glow(x,y-4,38+Math.sin(t+x)*3,'#ff9b3966')
- }
- for(const u of enemies)if(u.warn){
-  rect(u.warn.x*20,u.warn.y*20,20,20,'#ff4444ad')
- }
- for(const u of items){
-  const x=u.x*20+10,y=u.y*20+13
-  glow(x,y,18,'#ffc75b55');sprite(u.type,x,y+Math.sin(t))
-  rect(x+5,y-12+Math.sin(t)*2,2,2,'#ffeea4')
- }
- for(const u of [...enemies,hero]){
-  const f=Math.max(0,1-(time-(u.start??-1000))/130)
-  const x=10+20*(u.x+((u.fromX??u.x)-u.x)*f),y=17+20*(u.y+((u.fromY??u.y)-u.y)*f)
-  const bob=Math.sin(t+u.x)*1.3-3*Math.sin(f*Math.PI)
-  rect(x-7,y-1,14,3,'#162330aa')
-  if(u===hero){
-   glow(x,y-8,25,'#ffd97844')
-   const swing=u.swing>time
-   c.save();c.translate(Math.round(x),Math.round(y-6+bob))
-   c.rotate(swing?Math.atan2(u.dy,u.dx)+1.57:0.32)
-   const a=swing?0:6
-   rect(a-1,-12,3,10,'#47506b');rect(a,-13,1,10,'#fff9d7');rect(a-3,-3,7,2,'#ffbe56')
-   c.restore()
-   sprite('knight',x,y+bob,1,u.flash>time)
-   if(swing)rect(x+u.dx*14,y-7+u.dy*14,4,4,'#fff3bc')
-  }else{
-   const z=u.type==='king'?2:1
-   sprite(u.type,x,y+bob-(u.type==='wisp'?3:0),z,u.flash>time)
-   rect(x-6*z,y-18*z,12*z,2,'#170f22')
-   rect(x-6*z,y-18*z,Math.ceil(12*z*u.hp/u.max),2,'#ff776d')
-  }
- }
- fx=fx.filter(p=>time-p.t<350)
- for(const p of fx){
-  const f=(time-p.t)/350
-  if(p.ring){
-   c.beginPath();c.arc(p.x,p.y,62*f,0,Math.PI*2);c.strokeStyle='#94ffec';c.lineWidth=3;c.stroke()
-  }else rect(p.x+p.dx*f,p.y+p.dy*f+9*f*f,2,2,p.color)
- }
- for(let i=0;i<40;i++)rect((i*137+Math.sin(t/3+i)*7+420)%420,(i*53-time/75%260+260)%260,1,2,Math.sin(t+i)>0?'#fff69b':'#8baa66')
- requestAnimationFrame(draw)
-}
-const keys={w:3,a:1,s:2,d:0,arrowup:3,arrowleft:1,arrowdown:2,arrowright:0}
-document.addEventListener('keydown',e=>{
- const k=e.key.toLowerCase()
- if(k==='escape')return $('pause').click()
- if(mode!=='play'||e.altKey||e.ctrlKey||e.metaKey)return
- if(k in keys||['q','e',' '].includes(k)){
-  e.preventDefault()
-  if(e.repeat)return
-  if(k in keys)act(...dirs[keys[k]])
-  else act(0,0,{q:'nova',e:'heal'}[k])
- }
+
+Object.assign(art,{
+ bat:['p...........p','vp...v.v...pv','vvp.vvvvv.pvv','vvvvpvvvpvvvv','.vvvkykykvvv.','.v.vvvrvv.v..','....vwwwv....','.....v.v.....'],
+ golem:['...lllLLl...','..lLllbbbL..','..bsbbbbbs..','..skkyykks..','..sbbssbbs..','ll.bssssb.ll','LbsllyyllsbL','bbsbbyyybsbb','ssbsbyyb sbss'.replace(' ',''),'bs.bbbbb s.sb'.replace(' ',''),'ss.ss..ss.ss','..bbs..sbb..'],
+ gem:['..a..','.awa.','awaat','.att.','..t..'],
+ blade:['...i..','..iw..','..wb..','..wb..','gyyyyg','..g...','..p...']
 })
-board.onpointerdown=e=>{
- const r=board.getBoundingClientRect(),dx=(e.clientX-r.left)*21/r.width-hero.x-.5,dy=(e.clientY-r.top)*13/r.height-hero.y-.5
- if(Math.abs(dx)>Math.abs(dy))act(Math.sign(dx),0)
- else act(0,Math.sign(dy))
+const tau=Math.PI*2,keys=new Set()
+let p,mobs,drops,shots,particles,t,mode,spawn,bossAt,kills,level,xp,need,gear,stick,choices,toast,until,walk
+const relics=[
+ ['Sunbolt','Faster bolts, more damage and extra shots at ranks 3 and 5.'],
+ ['Moonsteel','Add an orbiting sword and sharpen every blade.'],
+ ['Frostbell','Pulse a wider ring of chilling ice.'],
+ ['Stormglass','Lightning strikes another enemy for increased damage.'],
+ ['Ember boots','Move faster and leave burning footprints.'],
+ ['Lodestone','Pull gems from farther away and gain 10% more XP.'],
+ ['Briar heart','Gain 20 max HP, heal 35 and regenerate health.'],
+ ['Hourglass','Shorten weapon cooldowns by 8%.']
+]
+function announce(s){toast=s;until=t+3}
+function start(){
+ p={bonus:1,haste:0,size:6,x:0,y:0,hp:100,max:100,inv:0,bolt:0,ice:0,zap:0,fire:0,face:1}
+ mobs=[];drops=[];shots=[];particles=[];gear=[1,0,0,0,0,0,0,0]
+ t=kills=xp=walk=0;level=1;need=5;spawn=0;bossAt=60
+ resume();announce('Gather gems • Hunt the Crown every minute')
+ for(let i=0;i<9;i++)summon(false,85+i*13)
 }
-$('cast').onclick=()=>act(0,0,'nova')
-$('heal').onclick=()=>act(0,0,'heal')
-$('wait').onclick=()=>act(0,0)
-newRun()
-requestAnimationFrame(draw)
+function resume(){mode='run';$('modal').innerHTML='';choices=[];keys.clear();stick=null}
+function menu(state,title,sub,options){
+ mode=state;stick=null;keys.clear()
+ const el=$('modal')
+ el.innerHTML='<h2>'+title+'</h2><p>'+sub+'</p>'
+ choices=options.map(([label,fn],i)=>{
+  const b=document.createElement('button')
+  b.innerHTML='<b>'+(i+1)+' · '+label+'</b>'
+  b.onclick=fn;el.append(b);return b
+ })
+}
+function pause(){
+ if(mode==='paused')resume()
+ else if(mode==='run')menu('paused','Wilds paused','Slay crowned enemies for treasure. Red circles mark incoming strikes.',[['Resume',resume],['New run',start]])
+}
+$('pause').onclick=pause
+function upgrade(chest=false){
+ if(!chest){xp-=need;level++;need=5+Math.floor(level*1.6+level*level*.12)}
+ const ids=gear.map((_,i)=>i).filter(i=>gear[i]<6),opts=[]
+ while(ids.length&&opts.length<3){
+  const n=ids.splice(rand(ids.length),1)[0]
+  opts.push([relics[n][0]+' · '+(gear[n]+1)+'/6</b>'+relics[n][1]+'<b>',()=>{
+   gear[n]++
+   if(n===6){p.max+=20;p.hp=Math.min(p.max,p.hp+35)}
+   resume()
+  }])
+ }
+ if(opts.length<3)opts.push(['Bloodfruit</b>Heal 40 HP and gain 10 maximum HP.<b>',()=>{p.max+=10;p.hp=Math.min(p.max,p.hp+40);resume()}])
+ if(opts.length<3)opts.push(['War rune</b>Increase all weapon damage by 10%.<b>',()=>{p.bonus+=.1;resume()}])
+ if(opts.length<3)opts.push(['Wind rune</b>Gain 5 movement speed.<b>',()=>{p.haste+=5;resume()}])
+ menu('loot',chest?'Royal treasure':'Level '+level,'Choose a relic • Combat is frozen',opts)
+}
+function summon(boss=false,r=296){
+ const a=Math.random()*tau
+ const type=boss?'king':pick(t<15?['slime']:t<35?['slime','bat','slime']:['bat','wisp','slime','golem','slime'])
+ const [health,speed,size]=({king:[210,31,14],slime:[7,24,6],bat:[5,60,6],wisp:[13,42,7],golem:[32,21,10]})[type]
+ const hp=health*(1+t/115)
+ mobs.push({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a),type,hp,max:hp,speed:speed+Math.min(28,t/9),size,phase:a,slow:0,flash:0,cut:0,burn:0,cast:t+3})
+}
+function effect(kind,u,color,duration,extra={}){
+ particles.push({kind,x:u.x,y:u.y,color,end:t+duration,duration,...extra})
+}
+function damage(u,d){
+ if(u.hp<=0)return
+ u.hp-=d*p.bonus;u.flash=t+.075
+ if(u.hp<=0){
+  kills++
+  const boss=u.type==='king'
+  drops.push({x:u.x,y:u.y,value:boss?15:u.type==='golem'?4:1})
+  if(boss||rand(85)===0)drops.push({x:u.x+10,y:u.y,chest:true})
+  if(rand(55)===0)drops.push({x:u.x-9,y:u.y,heal:true})
+  for(let j=0;j<5;j++)effect('spark',u,pick(['#ffc177','#da6384','#ffefe1']),.32,{vx:rand(32)-16,vy:rand(32)-16})
+ }
+}
+function hurt(d){
+ if(t<p.inv)return
+ p.hp=Math.max(0,p.hp-d);p.inv=t+.62
+}
+function blades(fn){
+ for(let i=0;i<gear[1];i++){
+  const a=t*4+i*tau/gear[1]
+  fn({x:p.x+Math.cos(a)*32,y:p.y+Math.sin(a)*32},a)
+ }
+}
+function tick(dt){
+ t+=dt
+ let dx=stick?stick.dx:+keys.has('d')-keys.has('a'),dy=stick?stick.dy:+keys.has('s')-keys.has('w')
+ const len=Math.hypot(dx,dy),speed=84+p.haste+gear[4]*6,rate=1-.08*gear[7]
+ if(len){
+  p.x+=dx/len*speed*dt;p.y+=dy/len*speed*dt;walk+=dt*17
+  if(dx)p.face=Math.sign(dx)
+  if(gear[4]&&t>=p.fire){effect('flame',p,'#ff823e',2);p.fire=t+.19}
+ }
+ p.hp=Math.min(p.max,p.hp+gear[6]*dt*.55)
+ spawn-=dt
+ if(spawn<=0){
+  if(mobs.length<260)summon()
+  spawn=Math.max(.055,.62/(1+t/22))
+ }
+ if(t>=bossAt){summon(true);bossAt+=60;announce('The Hollow King approaches!')}
+ // Local separation keeps the horde from collapsing into one point.
+ const cells=new Map()
+ for(const u of mobs){
+  const x=Math.floor(u.x/20),y=Math.floor(u.y/20)
+  for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++){
+   const group=cells.get(i+','+j)
+   if(!group)continue
+   for(const v of group){
+    const d=dist(u,v),gap=(u.size+v.size)*.86-d
+    if(gap<=0||!d)continue
+    const shift=gap*Math.min(.5,dt*10)/d,dx=(u.x-v.x)*shift,dy=(u.y-v.y)*shift
+    u.x+=dx;u.y+=dy;v.x-=dx;v.y-=dy
+   }
+  }
+  const id=x+','+y
+  if(!cells.has(id))cells.set(id,[])
+  cells.get(id).push(u)
+ }
+ let nearest=null,best=250
+ for(const u of mobs){
+  let d=dist(p,u)
+  if(d>440&&u.type!=='king'){
+   const a=Math.random()*tau;u.x=p.x+300*Math.cos(a);u.y=p.y+300*Math.sin(a);continue
+  }
+  if(d<best){nearest=u;best=d}
+  const step=dt*(u.speed+(u.type==='king'&&d>160?90:0))*(u.slow>t?.4:1)/Math.max(1,d)
+  u.x+=(p.x-u.x)*step;u.y+=(p.y-u.y)*step
+  if(u.type==='king'&&t>=u.cast){
+   effect('warning',p,'#ff5449',1.15);u.cast=t+3
+  }
+  if(d<u.size+5)hurt(u.type==='king'?25:10)
+  if(t>=u.cut)blades(b=>{if(t>=u.cut&&dist(b,u)<u.size+7){damage(u,6+gear[1]*3);u.cut=t+.22}})
+ }
+ if(nearest&&p.bolt<=t){
+  const n=gear[0],count=Math.ceil(n/2)
+  for(let i=0;i<count;i++){
+   const a=Math.atan2(nearest.y-p.y,nearest.x-p.x)+(i===0?0:i===1?.14:-.14)
+   shots.push({x:p.x,y:p.y,vx:Math.cos(a)*245,vy:Math.sin(a)*245,end:t+1.3,hit:new Set()})
+  }
+  p.bolt=t+(.51-n*.05)*rate
+ }
+ for(const b of shots){
+  b.x+=b.vx*dt;b.y+=b.vy*dt
+  for(const u of mobs)if(u.hp>0&&!b.hit.has(u)&&dist(b,u)<u.size+4){
+   damage(u,7+gear[0]*4);b.hit.add(u)
+   if(b.hit.size>=1+Math.floor(gear[0]/2)){b.end=0;break}
+  }
+ }
+ shots=shots.filter(b=>b.end>t)
+ if(gear[2]&&best<48+gear[2]*10&&t>=p.ice){
+  const radius=55+gear[2]*10
+  effect('ice',p,'#92edff',.45,{radius})
+  for(const u of mobs)if(dist(u,p)<radius){damage(u,6+gear[2]*5);u.slow=t+1.6}
+  p.ice=t+2.8*rate
+ }
+ if(gear[3]&&nearest&&t>=p.zap){
+  const targets=mobs.filter(u=>u.hp>0&&dist(u,p)<210).sort((a,b)=>dist(a,p)-dist(b,p))
+  for(const u of targets.slice(0,gear[3]+1)){damage(u,10+gear[3]*6);effect('bolt',u,'#d5bcff',.24)}
+  p.zap=t+1.55*rate
+ }
+ for(const f of particles){
+  if(f.kind==='flame')for(const u of mobs)if(t>=u.burn&&dist(f,u)<u.size+9){damage(u,4+gear[4]*3);u.burn=t+.32}
+  if(f.kind==='warning'&&t>=f.end&&dist(f,p)<32)hurt(24)
+ }
+ particles=particles.filter(f=>f.end>t)
+ mobs=mobs.filter(u=>u.hp>0)
+ if(!p.hp)return menu('dead','The wilds reclaim you',clockText()+' survived · Level '+level+' · '+kills+' slain',[['Rise again',start]])
+ let chest=false
+ for(const g of drops){
+  const d=dist(g,p)
+  if(d<12){
+   if(g.chest){if(chest)continue;chest=true}
+   else if(g.heal)p.hp=Math.min(p.max,p.hp+25)
+   else xp+=g.value*(1+gear[5]*.1)
+   g.used=true
+  }else if(!g.chest&&!g.heal&&d<41+gear[5]*19){
+   const s=Math.min(1,dt*210/d);g.x+=(p.x-g.x)*s;g.y+=(p.y-g.y)*s
+  }
+ }
+ drops=drops.filter(g=>!g.used&&(g.chest||dist(g,p)<1350))
+ if(chest||xp>=need)upgrade(chest)
+}
+
+// Stable world coordinates keep landmarks in place when the player returns.
+function terrain(left,top){
+ const trees=[]
+ for(let j=Math.floor(top/24);j<=Math.floor(top/24)+14;j++)
+ for(let i=Math.floor(left/24);i<=Math.floor(left/24)+20;i++){
+  const x=i*24,y=j*24,h=Math.abs(Math.floor(Math.sin(i*317+j*791+12)*1000009))
+  const path=Math.abs(j-16*Math.round(j/16)-Math.round(Math.sin(i*.32)*2))<1.5||Math.abs(i%19)===0
+  const dark=Math.sin(i*.26)+Math.sin(j*.38)>.85
+  const ground=path?['#615647','#635949','#675c4b']:dark?['#203d3c','#223f40','#23423f']:['#294c41','#2a4e42','#2a4c40']
+  rect(x,y,24,24,ground[h%3])
+  for(let k=1;k<8;k++){
+   const a=x+h*k%22,b=y+(h>>k)%22
+   rect(a,b,2+h%3,1,path?'#493f39':dark?'#2b5249':'#37634d')
+   if(k===2&&!path){rect(a,b-2,1,3,'#64905b');rect(a+2,b-1,1,2,'#527e50')}
+  }
+  if(path){
+   if(h%3===0){rect(x+4,y+9,13,6,'#413b37');rect(x+4,y+8,13,5,'#88775f');rect(x+5,y+8,9,1,'#a79470')}
+  }else if(h%10===0)trees.push([x+11,y+16,h])
+  else if(h%13===0)sprite('shroom',x+9,y+14)
+  else if(h%7===0)for(let a=0;a<3;a++){
+   rect(x+5+a*5,y+8+a*a,1,5,'#709153');rect(x+4+a*5,y+7+a*a,3,2,h%2?'#f3ce75':'#bc9bcc')
+  }
+ }
+ for(const [x,y,h] of trees){
+  rect(x-12,y-4,26,6,'#193337')
+  if(h%40===0){
+   rect(x-6,y-19,12,19,'#354450');rect(x-5,y-19,7,17,'#617274')
+   rect(x-7,y-20,14,4,'#829187');rect(x-2,y-13,2,7,'#78dfc4');rect(x-4,y-11,6,2,'#78dfc4')
+   continue
+  }
+  rect(x-3,y-14,6,14,'#422f2b');rect(x-2,y-10,2,8,'#81523a')
+  for(let a=0;a<3;a++)for(let k=0;k<6;k++){
+   const w=2+k*2-a,b=y-21-a*8+k*2
+   rect(x-w-1,b,2*w+2,5,'#142d32')
+   rect(x-w,b,2*w,3,['#185044','#20634e','#34805a'][a])
+   rect(x-w,b,w,2,['#2f674a','#478453','#699954'][a])
+  }
+ }
+}
+function circle(x,y,r,color,width=1){
+ c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.arc(x,y,r,0,tau);c.stroke()
+}
+function actor(u){
+ const hero=u===p,boss=u.type==='king',z=boss||u.type==='golem'?2:1
+ const phase=hero?walk:t*9+u.phase,bob=Math.sin(phase)
+ rect(u.x-u.size,u.y+4,u.size*2,4,'#10212baa')
+ c.save();c.translate(Math.round(u.x),Math.round(u.y))
+ if(hero){
+  c.scale(p.face,1)
+  for(let i=0;i<5;i++)rect(-5-i*2,-5+i+Math.sin(t*9+i)*2,3,4,i%2?'#b73547':'#f45245')
+  rect(-4,5+bob*2,3,3,'#a1bfcc');rect(1,5-bob*2,3,3,'#a1bfcc')
+  sprite('knight',0,6-Math.abs(bob)*2,1,t<u.inv&&Math.sin(t*32)>0)
+  sprite('blade',7,4+bob)
+ }else{
+  if(u.x>p.x)c.scale(-1,1)
+  if(u.type==='slime')c.scale(1+bob*.12,1-bob*.16)
+  if(u.type==='bat')for(const side of [-1,1]){
+   c.save();c.scale(side,1);c.rotate(bob*.85);rect(3,-3,7,4,'#612f7b');rect(7,-4,4,2,'#d186d6');c.restore()
+  }
+  if(z===2){rect(-9,9+bob*3,7,5,'#222636');rect(2,9-bob*3,7,5,'#222636')}
+  sprite(u.type,0,6*z+bob*2,z,u.flash>t)
+  if(boss){rect(-17,-21,34,3,'#26122a');rect(-17,-21,34*u.hp/u.max,2,'#ff6563')}
+ }
+ c.restore()
+}
+function clockText(){return [Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')}
+function draw(){
+ const left=Math.round(p.x)-240,top=Math.round(p.y)-144
+ c.save();c.translate(-left,-top);terrain(left,top)
+ for(const g of drops){
+  if(Math.abs(g.x-p.x)>250||Math.abs(g.y-p.y)>155)continue
+  const y=g.y+Math.sin(t*5+g.x)*1.6
+  circle(g.x,y-3,g.chest?10:5,g.chest?'#ffd764':'#70ffc638')
+  sprite(g.chest?'chest':g.heal?'flask':'gem',g.x,y,g.value>1?2:1)
+ }
+ for(const f of particles){
+  const q=(f.end-t)/f.duration
+  c.globalAlpha=Math.min(1,q*3)
+  if(f.kind==='ice')circle(f.x,f.y,(1-q)*f.radius,f.color,3)
+  if(f.kind==='spark')rect(f.x+f.vx*(1-q),f.y+f.vy*(1-q),2,2,f.color)
+  if(f.kind==='warning'){circle(f.x,f.y,32,f.color,2);circle(f.x,f.y,32*q,f.color)}
+  if(f.kind==='flame'){
+   rect(f.x-5,f.y-3,10,7,'#d44121');rect(f.x-3,f.y-6+Math.sin(t*20)*3,6,9,'#ffac39');rect(f.x-1,f.y-2,3,5,'#fff3a1')
+  }
+  if(f.kind==='bolt'){
+   c.beginPath();c.moveTo(f.x,f.y)
+   for(let i=1;i<16;i++)c.lineTo(f.x+Math.sin(i*7.9)*7,f.y-i*22)
+   c.strokeStyle=f.color;c.lineWidth=3;c.stroke()
+  }
+ }
+ c.globalAlpha=1
+ for(const u of mobs)if(Math.abs(u.x-p.x)<260&&Math.abs(u.y-p.y)<170)actor(u)
+ actor(p)
+ blades((b,a)=>{c.save();c.translate(Math.round(b.x),Math.round(b.y));c.rotate(a+1.57);sprite('blade',0,5,2);c.restore()})
+ for(const b of shots){
+  for(let i=4;i>=0;i--)rect(b.x-i*b.vx*.012-2,b.y-i*b.vy*.012-2,4,4,['#ffffbb','#ffbe42','#ff7138','#e14124','#9e3925'][i])
+ }
+ rect(p.x-11,p.y+12,22,3,'#121524');rect(p.x-10,p.y+13,20*p.hp/p.max,1,'#84f28d')
+ c.restore()
+ if(stick){circle(stick.x,stick.y,18,'#ffffff88');circle(stick.x+stick.dx*15,stick.y+stick.dy*15,7,'#ffe7ab')}
+ if(t<until){
+  c.font='bold 11px monospace';c.textAlign='center';rect(101,9,278,19,'#08111bc9');c.fillStyle='#ffdf99';c.fillText(toast,240,22)
+ }
+ $('zone').textContent='ENDLESS WILDS · '+clockText()
+ $('life').textContent='♥ '+Math.ceil(p.hp)+' / '+p.max
+ $('stats').textContent='LV '+level+' · '+Math.floor(xp)+' / '+need+' XP'
+ $('goal').textContent=kills+' slain'
+ $('xp').style.width=Math.min(100,xp*100/need)+'%'
+ $('gear').textContent=gear.map((n,i)=>n?relics[i][0]+' '+n:'').filter(Boolean).join('  •  ')
+}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ const k=e.key.toLowerCase()
+ if(k==='escape'&&!e.repeat)return pause()
+ if(mode!=='run'){if(mode==='ready'&&e.key==='Enter')return resume();if(!e.repeat&&['1','2','3'].includes(k))choices[Number(k)-1]?.click();return}
+ const dir=({arrowup:'w',arrowleft:'a',arrowdown:'s',arrowright:'d'})[k]||k
+ if(['w','a','s','d'].includes(dir)){e.preventDefault();keys.add(dir)}
+})
+document.addEventListener('keyup',e=>{
+ const k=e.key.toLowerCase()
+ keys.delete(({arrowup:'w',arrowleft:'a',arrowdown:'s',arrowright:'d'})[k]||k)
+})
+function point(e){
+ const r=board.getBoundingClientRect()
+ return {x:(e.clientX-r.left)*480/r.width,y:(e.clientY-r.top)*288/r.height}
+}
+board.onpointerdown=e=>{
+ if(mode!=='run')return
+ board.setPointerCapture(e.pointerId);stick={...point(e),dx:0,dy:0}
+}
+board.onpointermove=e=>{
+ if(!stick)return
+ const a=point(e),x=a.x-stick.x,y=a.y-stick.y,d=Math.max(1,Math.hypot(x,y))
+ stick.dx=x/d;stick.dy=y/d
+}
+board.onpointerup=board.onpointercancel=()=>stick=null
+window.addEventListener('blur',()=>{if(mode==='run')pause()})
+let last=0
+function frame(now){
+ let dt=Math.min(.08,(now-last)/1000);last=now
+ while(dt>0&&mode==='run'){const step=Math.min(dt,1/60);tick(step);dt-=step}
+ draw();requestAnimationFrame(frame)
+}
+start()
+menu('ready','Endless Wilds','Run with WASD, arrows or drag. Your knight fires automatically.<br>Collect glowing gems to upgrade relics and survive the horde.',[['Begin hunt',resume]])
+requestAnimationFrame(frame)
 </script>
 </html>
