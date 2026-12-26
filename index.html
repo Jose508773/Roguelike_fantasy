@@ -44,7 +44,7 @@ button:hover,button:focus-visible{filter:brightness(1.4);transform:translateY(-2
 .loot button:before{background:radial-gradient(ellipse at top,#40445e,#1a1426 72%)}
 .loot b{display:block;color:#ffda8c;font-size:1.94cqw;margin-bottom:.8cqw}
 .sigil{display:block;font:4cqw Georgia;color:#8af4dc;text-shadow:0 0 15px #3bcbb3}
-#gear{margin:18px 0 10px;flex-wrap:wrap;gap:8px;font:bold 13px Georgia}
+#gear{margin:16px 0 8px;flex-wrap:wrap;gap:3px;font:bold 12px Georgia}
 #gear span{background:linear-gradient(90deg,transparent,#422337,transparent);padding:3px 8px;border-bottom:1px solid #83513d}
 #gear i{font-style:normal;color:#83ead5;margin-right:6px}
 footer{color:#c3aca3;font-size:13px}
@@ -82,78 +82,200 @@ const rand=n=>Math.floor(Math.random()*n), pick=a=>a[rand(a.length)]
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const palette={k:'#101422',s:'#47506b',b:'#8295ac',w:'#dce6dc',i:'#fff7ce',r:'#af324c',R:'#ff6551',g:'#d58b38',y:'#ffdd72',t:'#35bfaa',a:'#93ffda',v:'#8146a1',p:'#e790ec',l:'#638f51',L:'#b4d862'}
 const art={
-knight:[
-'......RRrrr..',
-'.....Rr...rr.',
-'....gggg...r.',
-'...bwwwib....',
-'..bwwwwbbb...',
-'..wwbbbbbs...',
-'..skkkkkks...',
-'..skakakks...',
-'...bwsbsb....',
-'..rrRRrrr....',
-'.wbbswwsbbw..',
-'.bsbsbbssbs..',
-'..rsgyggsr...',
-'.rrsbbbbss...',
-'.r.bs..sb....',
-'..wbb..bbw...'],
-slime:[
-'....aaa....',
-'..aattttt..',
-'.aittttttt.',
-'.atttttttt.',
-'ttktttktttt',
-'ttktttktttt',
-'ltttgtttttl',
-'.lllllllll.'],
-wisp:[
-'..p.....p..',
-'p.vp...pv.p',
-'pvkwwwwwkvp',
-'.vbwiwiwbv.',
-'..wkkwkkw..',
-'..wRRwRRw..',
-'...bwwwb...',
-'..vvbwbvv..',
-'.vpvvgvvpv.',
-'..v.vpv.v..',
-'....v.v....'],
-king:[
-'y....y....y',
-'gy..gyg..yg',
-'gyygyyygyyg',
-'.gggRpRggg.',
-'.vbbbbbbbv.',
-'.bkkkbkkkb.',
-'.byRRbRRyb.',
-'..bsbbbsb.',
-'.ggsvvvsgg.',
-'gypvvyvvpyg',
-'bsvvyRyvvsb',
-'.vvvvyvvvv.',
-'.vpvvvvvpv.',
-'vv.ss.ss.vv',
-'..bbb.bbb..'],
 chest:['.gggyyyggg.','gyrrrrrrryg','ggrrrrrrrgg','yyyyyyyyyyy','grrrgygrrrg','grrrgkgrrrg','grrrgggrrrg','ggggggggggg'],
 flask:['..ggg..','..www..','..bsb..','.wRRRb.','wiRRRRb','wRRRRrb','bRrrrrb','.bbbbb.'],
 shroom:['..RRr..','.RiRRr.','RRRRiRr','rrrgrrr','..iw...','..wb...']}
 function rect(x,y,w,h,color){
  c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)
 }
+// Cache both normal and hit-flash frames to keep crowded fights inexpensive.
+const sprites=new Map()
+c.imageSmoothingEnabled=false
 function sprite(name,x,y,z=1,flash=false){
- const rows=art[name],left=Math.round(x-rows[0].length*z/2),top=y-rows.length*z
- for(let layer=0;layer<2;layer++)rows.forEach((row,j)=>[...row].forEach((ch,i)=>{
-  if(ch!=='.')rect(left+i*z-1+layer,top+j*z-1+layer,z+2-2*layer,z+2-2*layer,layer?(flash?'white':palette[ch]):palette.k)
- }))
+ const id=name+Number(flash),rows=art[name]
+ if(!sprites.has(id)){
+  const frame=document.createElement('canvas')
+  frame.width=Math.max(...rows.map(row=>row.length))+2
+  frame.height=rows.length+2
+  const ink=frame.getContext('2d')
+  for(let layer=0;layer<2;layer++)rows.forEach((row,j)=>[...row].forEach((ch,i)=>{
+   if(ch==='.')return
+   ink.fillStyle=layer?(flash?'white':palette[ch]):palette.k
+   ink.fillRect(i+layer,j+layer,3-2*layer,3-2*layer)
+  }))
+  sprites.set(id,frame)
+ }
+ const f=sprites.get(id)
+ c.drawImage(f,Math.round(x-f.width*z/2),Math.round(y-(f.height-1)*z),f.width*z,f.height*z)
 }
 
 Object.assign(art,{
- bat:['p...........p','vp...v.v...pv','vvp.vvvvv.pvv','vvvvpvvvpvvvv','.vvvkykykvvv.','.v.vvvrvv.v..','....vwwwv....','.....v.v.....'],
- golem:['...lllLLl...','..lLllbbbL..','..bsbbbbbs..','..skkyykks..','..sbbssbbs..','ll.bssssb.ll','LbsllyyllsbL','bbsbbyyybsbb','ssbsbyyb sbss'.replace(' ',''),'bs.bbbbb s.sb'.replace(' ',''),'ss.ss..ss.ss','..bbs..sbb..'],
  gem:['..a..','.awa.','awaat','.att.','..t..'],
  blade:['...i..','..iw..','..wb..','..wb..','gyyyyg','..g...','..p...']
+})
+// Sprite rows use the shared palette. Dots leave transparent pixels.
+Object.assign(art,{
+ knight:[
+ '...rrRRRRrr.......',
+ '..rRRRryyRRr......',
+ '.rRr..giigrr......',
+ 'rr...gbwwwbg......',
+ '.i..gwwiwwbbg..i..',
+ '.yg.bwwgywbbg.gy..',
+ '..yggbbgybbsggy...',
+ '...ggssgyssggg....',
+ '....skkkgkkks.....',
+ '....saatgtaas.....',
+ '....bssbgbsbs.....',
+ '..yygrbsysbrgyy...',
+ '.giwgRrrgrrRgwyg..',
+ 'gybbsbgbybgbssbyg.',
+ '.gssbsbyiybssbsg..',
+ '.rrkbsbgygbsbkr...',
+ '..rsgggyygggsrr...',
+ '..rsbbssksbbr.r...',
+ '.rrsbsb..bsbs.....',
+ '...gbbs..sbbg.....',
+ '...bwwb..bwwb.....'],
+ slime:[
+ '.....aa.......',
+ '...aaiiaaat...',
+ '..aiwaaaattt..',
+ '.aittttttttbs.',
+ '.attkttttkttb.',
+ 'tttkykttkyktbs',
+ 'tbbkRkttkRkbbs',
+ 'tbtbttkktttbbs',
+ 'btatbwiwwbtabs',
+ '.sbbttttttbbs.',
+ '..ssssssssss..'],
+ bat:[
+ '.p...........p.',
+ '.vp..v...v..pv.',
+ 'pvvp.vv.vv.pvvp',
+ 'vpvvvppppvvvvpv',
+ '.vvsvkkvkkvsvv.',
+ '.v.svyRkRyvs.v.',
+ '...svvwwwvvs...',
+ '....svwkwvs....',
+ '.....vrRrv.....',
+ '......s.s......'],
+ wisp:[
+ '......a......',
+ '....paav.....',
+ '...pvvvvp....',
+ '..pvwwwwwv...',
+ '.pvwiwiwiwv..',
+ '.vbwkkwkkwbv.',
+ '.vbwatwtawbv.',
+ '..vbwwkwwbv..',
+ '..vvbwbwbvv..',
+ '.pvsgvvvgsvp.',
+ 'pvs.vgygv.svp',
+ 'vv..vpipv..vv',
+ 'v..vpvavpv..v',
+ '...vv...vv...',
+ '..v.......v..'],
+ golem:[
+ '....LllLl.....',
+ '..LLllblbblL..',
+ '..lbbwwbbbsl..',
+ '..bskkkkkksb..',
+ '..ssgRyyRgss..',
+ 'Ll.bssggssb.ll',
+ 'blLbgbssbgbLlb',
+ 'bbssbgyygbssbb',
+ 'bssbgyiiygbssb',
+ 'ss.bbgRRgbb.ss',
+ 'bb.sbbggbbs.bb',
+ 'ss.bss..ssb.ss',
+ '...bbs..sbb...',
+ '..llbs..sbll..'],
+ king:[
+ 'y......i......y',
+ 'gy..y.gyg.y..yg',
+ '.ggyyggyggyygg.',
+ '.gyyygRiRgyyyg.',
+ '..gggrRRRrggg..',
+ '..sbwwwbwwwbs..',
+ '..bskkkbkkksb..',
+ '..bsRyykyyRsb..',
+ '...bswkkkwsb...',
+ '.y.gbswwwsbg.y.',
+ 'gyygsgwbwgsgyyg',
+ 'gyvvsbgygbsvvyg',
+ 'gsvvsgRiRgsvvsg',
+ 'ss.vvvgRgvvv.ss',
+ 'bv.vvvgygvvv.vb',
+ 'g.vvpvgygvpvv.g',
+ '..vvvgggggvvv..',
+ '.vvsbs...sbsvv.',
+ 'vv.bbs...sbb.vv'],
+ hound:[
+ '...s.......b..',
+ '..sbs.....bbs.',
+ '..sgrrrr.rggs.',
+ 'r.sRRgrRRRsbs.',
+ 'rrrRgrrskkryks',
+ '.rrgRRrsRykkbb',
+ '..sggrrsbbwwww',
+ '..bsrggswwwkww',
+ '.ss.bss.sbs...',
+ '.b..bs...sb...',
+ '....ww...ww...'],
+ hexer:[
+ '......p.......',
+ '.....ppv......',
+ '....pvvv...a..',
+ '...pvvggv.ata.',
+ '.pvvgggggv.a..',
+ 'vppppppppvvyg.',
+ '..vkkkkkkv.g..',
+ '..svatatvs.g..',
+ '...sgvvgs..g..',
+ '..pvgiygvpwg..',
+ '.pvsvgvgsv.g..',
+ '.vvvvgvgvv.g..',
+ 'vvvpvgvgvpvg..',
+ 'vvs..s.s.s.g..'],
+ brood:[
+ '..L..LL..L...',
+ '..lLLiLLll...',
+ '.lvvpvvpvvl..',
+ 'lvppvvvpvpvl.',
+ 'vppvvLvLvvppv',
+ 'vvvLLLLLLLvvv',
+ '..wbkkwkkbw..',
+ '..wbRRwRRbw..',
+ '...wbwwwbw...',
+ '.LlLwwwwwLlL.',
+ 'llkLllLllLkll',
+ '..ll.l.l.ll..'],
+ reaper:[
+ '.........bbbbw..',
+ '....v...bwiiwwb.',
+ '...vsv..w...g.w.',
+ '..vsssv.....g...',
+ '.vskkksv....g...',
+ '.vRkkkRv....g...',
+ '..swwws.....g...',
+ '.vvwbwvvs...g...',
+ 'vvvsgssvvbwwg...',
+ 'vvvgygvvv...g...',
+ '.vvsgsvvv...g...',
+ '.vsvvvvsvv..g...',
+ 'vs.vvs..sv..g...',
+ 'v..vs....v..g...'],
+ spider:[
+ 'R...vvv...R',
+ '.r.vpppv.r.',
+ 'r.rvvvvvr.r',
+ '.rvRyyRvr..',
+ 'r.vkkkkv.r.',
+ '.r.w..w.r..',
+ 'r........r.'],
+ raven:['a.......a','ta..a..at','btatttatb','.bskaksb.','..sbgyb..','...bss...','...s.s...'],
+ sword:['...a...','..aia..','..awa..','..awa..','..awa..','..awa..','..ata..','..ata..','..aba..','y.aba.y','gyyiyyg','...g...','...g...','...y...']
 })
 const tau=Math.PI*2,keys=new Set()
 let p,mobs,drops,shots,particles,t,mode,spawn,bossAt,kills,level,xp,need,gear,stick,choices,toast,until,walk
@@ -165,12 +287,19 @@ const relics=[
  ['Ember boots','Move faster and leave burning footprints.'],
  ['Lodestone','Pull gems from farther away and gain 10% more XP.'],
  ['Briar heart','Gain 20 max HP, heal 35 and regenerate health.'],
- ['Hourglass','Shorten weapon cooldowns by 8%.']
+ ['Hourglass','Shorten weapon cooldowns by 8%.'],
+ ['Dusk prism'],
+ ['Rune raven'],
+ ['Aegis seal'],
+ ['Thorn mantle'],
+ ['Falling star'],
+ ['Blood chalice'],
+ ['Doom mark']
 ]
 function announce(s){toast=s;until=t+3}
 function start(){
- p={bonus:1,haste:0,size:6,x:0,y:0,hp:100,max:100,inv:0,bolt:0,ice:0,zap:0,fire:0,face:1}
- mobs=[];drops=[];shots=[];particles=[];gear=[1,0,0,0,0,0,0,0]
+ p={prism:0,raven:0,ward:0,star:0,bonus:1,haste:0,size:6,x:0,y:0,hp:100,max:100,inv:0,bolt:0,ice:0,zap:0,fire:0,face:1}
+ mobs=[];drops=[];shots=[];particles=[];gear=relics.map((_,i)=>i===0?1:0)
  t=kills=xp=walk=0;level=1;need=5;spawn=0;bossAt=60
  resume();announce('Gather gems • Hunt the Crown every minute')
  for(let i=0;i<9;i++)summon(false,85+i*13)
@@ -190,15 +319,30 @@ function menu(state,title,sub,options){
 }
 function pause(){
  if(mode==='paused')resume()
- else if(mode==='run')menu('paused','Wilds paused','Slay crowned enemies for treasure. Red circles mark incoming strikes.',[['Resume',resume],['New run',start]])
+ else if(mode==='run')menu('paused','Wilds paused','Dodge red circles, bolts and charge lines. Gold rings mark elite foes.',[['Resume',resume],['New run',start]])
 }
 $('pause').onclick=pause
+function relicText(id,n){
+ switch(id){
+  case 8:return 'Fire '+(5+2*n)+' piercing shards in a ring for '+(6+4*n)+' damage each.'
+  case 9:return 'Summon a raven that fires for '+(9+5*n)+' damage every '+(.85-.07*n).toFixed(2)+'s before cooldown bonuses.'
+  case 10:return 'Block one hit every '+(13-1.6*n).toFixed(1)+' seconds.'
+  case 11:return 'When hurt, release a burst of thorns for '+(10+12*n)+' damage within '+(42+7*n)+' pixels.'
+  case 12:return 'Call down a meteor for '+(18+14*n)+' damage in a '+(34+n*6)+' pixel radius.'
+  case 13:return 'Recover '+n+' HP every 12 kills.'
+  case 14:return 'Finish foes below '+(6*n)+'% HP. Deal '+(8*n)+'% bonus damage to bosses.'
+  default:return relics[id][1]
+ }
+}
 function upgrade(chest=false){
  if(!chest){xp-=need;level++;need=5+Math.floor(level*1.6+level*level*.12)}
  const ids=gear.map((_,i)=>i).filter(i=>gear[i]<6),opts=[]
  while(ids.length&&opts.length<3){
-  const n=ids.splice(rand(ids.length),1)[0]
-  opts.push([relics[n][0]+' · '+(gear[n]+1)+'/6</b>'+relics[n][1]+'<b>',()=>{
+  // Keep one upgrade path available as the relic pool expands.
+  const owned=ids.filter(i=>gear[i])
+  const n=opts.length===0&&owned.length?pick(owned):pick(ids)
+  ids.splice(ids.indexOf(n),1)
+  opts.push([relics[n][0]+' · '+(gear[n]+1)+'/6</b>'+relicText(n,gear[n]+1)+'<b>',()=>{
    gear[n]++
    if(n===6){p.max+=20;p.hp=Math.min(p.max,p.hp+35)}
    resume()
@@ -209,23 +353,107 @@ function upgrade(chest=false){
  if(opts.length<3)opts.push(['Wind rune</b>Gain 5 movement speed.<b>',()=>{p.haste+=5;resume()}])
  menu('loot',chest?'Royal treasure':'Level '+level,'Choose a relic • Combat is frozen',opts)
 }
-function summon(boss=false,r=296){
+// Difficulty increases continuously, with new enemy families joining over time.
+const kinds={
+ // health, speed, collision radius, XP
+ slime:[7,24,6,1],bat:[5,56,6,1],wisp:[13,39,7,2],golem:[32,21,11,4],
+ hound:[14,36,7,2],hexer:[19,30,7,3],brood:[37,23,9,4],
+ spider:[4,65,4,1],reaper:[36,44,8,4],king:[225,32,15,18]
+}
+function pack(){
+ const pool=['slime','slime','slime']
+ if(t>=10)pool.push('bat','bat')
+ if(t>=20)pool.push('wisp','hound')
+ if(t>=34)pool.push('golem','hexer')
+ if(t>=50)pool.push('brood','hound')
+ if(t>=78)pool.push('reaper','reaper')
+ if(t>=120)pool.push('hexer','golem','reaper')
+ return pool
+}
+function summon(boss=false,r=296,type=boss?'king':pick(pack()),origin=p){
  const a=Math.random()*tau
- const type=boss?'king':pick(t<15?['slime']:t<35?['slime','bat','slime']:['bat','wisp','slime','golem','slime'])
- const [health,speed,size]=({king:[210,31,14],slime:[7,24,6],bat:[5,60,6],wisp:[13,42,7],golem:[32,21,10]})[type]
- const hp=health*(1+t/115)
- mobs.push({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a),type,hp,max:hp,speed:speed+Math.min(28,t/9),size,phase:a,slow:0,flash:0,cut:0,burn:0,cast:t+3})
+ const [health,speed,size]=kinds[type]
+ const elite=!boss&&type!=='spider'&&t>=90&&Math.random()<Math.min(.32,(t-60)/700)
+ const hp=Math.ceil(health*(1+t/125+(t/235)**2)*(elite?2.2:1))
+ mobs.push({x:origin.x+r*Math.cos(a),y:origin.y+r*Math.sin(a),type,hp,max:hp,elite,
+  speed:speed+Math.min(39,t/8)+(elite?10:0),size,phase:a,slow:0,flash:0,cut:0,burn:0,cast:t+1+Math.random()*2})
+}
+function advance(u,d,dt){
+ const a=Math.atan2(p.y-u.y,p.x-u.x)
+ let speed=(u.speed+(u.type==='king'&&d>160?90:0))*(u.slow>t?.4:1)
+ if(u.type==='hound'){
+  if(u.aim){
+   if(t<u.launch)return
+   if(t<u.launch+.42){
+    u.x+=u.aim.x*dt*235;u.y+=u.aim.y*dt*235
+    return
+   }
+   u.aim=null
+  }
+  if(t>=u.cast&&d<112){
+   u.aim={x:Math.cos(a),y:Math.sin(a)};u.launch=t+.68;u.cast=t+3.6
+   return
+  }
+ }
+ if(u.type==='hexer'){
+  if(d<107)speed=d<65?-speed*.48:0
+  if(t>=u.cast&&d<168){
+   effect('curse',u,'#ff498f',2.7,{vx:Math.cos(a)*88,vy:Math.sin(a)*88})
+   u.cast=t+Math.max(1.7,3.6-t/180)
+  }
+ }
+ if(u.type==='reaper'&&t>=u.cast&&d<70){
+  effect('scythe',u,'#ff744d',.94)
+  u.cast=t+2.7
+ }
+ if(u.type==='king'&&t>=u.cast){
+  effect('warning',p,'#ff5449',1.15)
+  const count=4+Math.min(12,Math.floor(t/60)*2)
+  for(let i=0;i<count;i++){
+   const angle=t+i*tau/count
+   effect('curse',u,'#ff6554',3,{vx:Math.cos(angle)*70,vy:Math.sin(angle)*70})
+  }
+  u.cast=t+Math.max(1.65,3.3-t/240)
+ }
+ u.x+=Math.cos(a)*speed*dt;u.y+=Math.sin(a)*speed*dt
+}
+function raven(){
+ return {x:p.x+Math.cos(t*2)*26,y:p.y-18+Math.sin(t*4)*6}
+}
+function volley(origin,angle,power,color,pierce){
+ shots.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*205,vy:Math.sin(angle)*205,
+  end:t+1.1,hit:new Set(),power,color,pierce})
+}
+function castRelics(target,rate){
+ if(gear[8]&&t>=p.prism){
+  const count=5+gear[8]*2
+  for(let i=0;i<count;i++)volley(p,t+tau*i/count,6+gear[8]*4,'#c993ff',2)
+  p.prism=t+2.2*rate
+ }
+ if(gear[9]&&t>=p.raven){
+  const bird=raven()
+  volley(bird,Math.atan2(target.y-bird.y,target.x-bird.x),9+gear[9]*5,'#76ffe5',1+Math.floor(gear[9]/2))
+  p.raven=t+(.85-gear[9]*.07)*rate
+ }
+ if(gear[12]&&t>=p.star){
+  effect('meteor',target,'#ffbc55',.58,{radius:34+gear[12]*6})
+  p.star=t+2.6*rate
+ }
 }
 function effect(kind,u,color,duration,extra={}){
  particles.push({kind,x:u.x,y:u.y,color,end:t+duration,duration,...extra})
 }
 function damage(u,d){
  if(u.hp<=0)return
- u.hp-=d*p.bonus;u.flash=t+.075
+ u.hp-=d*p.bonus*(u.type==='king'?1+.08*gear[14]:1)
+ if(u.type!=='king'&&u.hp<u.max*.06*gear[14])u.hp=0
+ u.flash=t+.075
  if(u.hp<=0){
   kills++
+  if(kills%12===0&&gear[13]&&p.hp>0)p.hp=Math.min(p.max,p.hp+gear[13])
+  if(u.type==='brood'&&mobs.length<277)for(let j=0;j<3;j++)summon(false,10,'spider',u)
   const boss=u.type==='king'
-  drops.push({x:u.x,y:u.y,value:boss?15:u.type==='golem'?4:1})
+  drops.push({x:u.x,y:u.y,value:kinds[u.type][3]*(u.elite?2:1)})
   if(boss||rand(85)===0)drops.push({x:u.x+10,y:u.y,chest:true})
   if(rand(55)===0)drops.push({x:u.x-9,y:u.y,heal:true})
   for(let j=0;j<5;j++)effect('spark',u,pick(['#ffc177','#da6384','#ffefe1']),.32,{vx:rand(32)-16,vy:rand(32)-16})
@@ -233,7 +461,16 @@ function damage(u,d){
 }
 function hurt(d){
  if(t<p.inv)return
- p.hp=Math.max(0,p.hp-d);p.inv=t+.62
+ p.inv=t+.62
+ if(gear[10]&&t>=p.ward){
+  p.ward=t+13-1.6*gear[10];effect('ice',p,'#76fffc',.32,{radius:28});return
+ }
+ p.hp=Math.max(0,p.hp-Math.round(d*(1+t/310)))
+ if(gear[11]){
+  const radius=42+gear[11]*7
+  effect('ice',p,'#c4ff73',.3,{radius})
+  for(const u of mobs)if(dist(p,u)<radius)damage(u,10+12*gear[11])
+ }
 }
 function blades(fn){
  for(let i=0;i<gear[1];i++){
@@ -242,7 +479,9 @@ function blades(fn){
  }
 }
 function tick(dt){
+ const wave=Math.floor(t/30)
  t+=dt
+ if(Math.floor(t/30)>wave)announce('Wave '+(wave+2)+' • The wilds grow stronger')
  let dx=stick?stick.dx:+keys.has('d')-keys.has('a'),dy=stick?stick.dy:+keys.has('s')-keys.has('w')
  const len=Math.hypot(dx,dy),speed=84+p.haste+gear[4]*6,rate=1-.08*gear[7]
  if(len){
@@ -254,9 +493,9 @@ function tick(dt){
  spawn-=dt
  if(spawn<=0){
   if(mobs.length<260)summon()
-  spawn=Math.max(.055,.62/(1+t/22))
+  spawn=Math.max(.048,.68/(1+t/25))
  }
- if(t>=bossAt){summon(true);bossAt+=60;announce('The Hollow King approaches!')}
+ if(t>=bossAt){summon(true,220);bossAt+=60;announce('The Hollow King approaches!')}
  // Local separation keeps the horde from collapsing into one point.
  const cells=new Map()
  for(const u of mobs){
@@ -281,15 +520,13 @@ function tick(dt){
   if(d>440&&u.type!=='king'){
    const a=Math.random()*tau;u.x=p.x+300*Math.cos(a);u.y=p.y+300*Math.sin(a);continue
   }
+  if(u.hp<=0)continue
   if(d<best){nearest=u;best=d}
-  const step=dt*(u.speed+(u.type==='king'&&d>160?90:0))*(u.slow>t?.4:1)/Math.max(1,d)
-  u.x+=(p.x-u.x)*step;u.y+=(p.y-u.y)*step
-  if(u.type==='king'&&t>=u.cast){
-   effect('warning',p,'#ff5449',1.15);u.cast=t+3
-  }
-  if(d<u.size+5)hurt(u.type==='king'?25:10)
-  if(t>=u.cut)blades(b=>{if(t>=u.cut&&dist(b,u)<u.size+7){damage(u,6+gear[1]*3);u.cut=t+.22}})
+  advance(u,d,dt)
+  if(dist(u,p)<u.size+5)hurt(u.type==='king'?25:u.elite?16:u.type==='spider'?6:10)
+  if(u.hp>0&&t>=u.cut)blades(b=>{if(t>=u.cut&&dist(b,u)<u.size+7){damage(u,6+gear[1]*3);u.cut=t+.22}})
  }
+ if(nearest)castRelics(nearest,rate)
  if(nearest&&p.bolt<=t){
   const n=gear[0],count=Math.ceil(n/2)
   for(let i=0;i<count;i++){
@@ -301,8 +538,8 @@ function tick(dt){
  for(const b of shots){
   b.x+=b.vx*dt;b.y+=b.vy*dt
   for(const u of mobs)if(u.hp>0&&!b.hit.has(u)&&dist(b,u)<u.size+4){
-   damage(u,7+gear[0]*4);b.hit.add(u)
-   if(b.hit.size>=1+Math.floor(gear[0]/2)){b.end=0;break}
+   damage(u,b.power??(7+gear[0]*4));b.hit.add(u)
+   if(b.hit.size>=(b.pierce??(1+Math.floor(gear[0]/2)))){b.end=0;break}
   }
  }
  shots=shots.filter(b=>b.end>t)
@@ -318,6 +555,15 @@ function tick(dt){
   p.zap=t+1.55*rate
  }
  for(const f of particles){
+  if(f.kind==='curse'){
+   f.x+=f.vx*dt;f.y+=f.vy*dt
+   if(dist(f,p)<9){hurt(12);f.end=0}
+  }
+  if(f.kind==='scythe'&&t>=f.end&&dist(f,p)<45)hurt(18)
+  if(f.kind==='meteor'&&t>=f.end){
+   for(const u of mobs)if(dist(f,u)<f.radius)damage(u,18+gear[12]*14)
+   effect('ice',f,'#ff9d44',.38,{radius:f.radius})
+  }
   if(f.kind==='flame')for(const u of mobs)if(t>=u.burn&&dist(f,u)<u.size+9){damage(u,4+gear[4]*3);u.burn=t+.32}
   if(f.kind==='warning'&&t>=f.end&&dist(f,p)<32)hurt(24)
  }
@@ -412,12 +658,20 @@ function actor(u){
  const phase=hero?walk:t*9+u.phase,bob=Math.sin(phase)
  rect(u.x-u.size,u.y+4,u.size*2,4,'#10212baa')
  c.save();c.translate(Math.round(u.x),Math.round(u.y))
+ if(u.elite)circle(0,1,u.size+4,'#ffc357')
+ if(u.aim&&t<u.launch)for(let j=10;j<100;j+=6)rect(u.aim.x*j,u.aim.y*j,3,2,'#ff653f')
  if(hero){
   c.scale(p.face,1)
-  for(let i=0;i<5;i++)rect(-5-i*2,-5+i+Math.sin(t*9+i)*2,3,4,i%2?'#b73547':'#f45245')
+  for(let i=0;i<11;i++){
+   const y=-6+i*.5+Math.sin(t*8-i*.45)*1.7
+   rect(-5-i,y,2,9-i*.52,i%4<2?'#ae173c':'#df3444')
+   rect(-5-i,y,2,1,'#ff895a')
+  }
   rect(-4,5+bob*2,3,3,'#a1bfcc');rect(1,5-bob*2,3,3,'#a1bfcc')
   sprite('knight',0,6-Math.abs(bob)*2,1,t<u.inv&&Math.sin(t*32)>0)
-  sprite('blade',7,4+bob)
+  c.save();c.translate(10,4+bob)
+  c.rotate(.24+Math.sin(t*4)*.08)
+  sprite('sword',0,0);c.restore()
  }else{
   if(u.x>p.x)c.scale(-1,1)
   if(u.type==='slime')c.scale(1+bob*.12,1-bob*.16)
@@ -425,13 +679,17 @@ function actor(u){
    c.save();c.scale(side,1);c.rotate(bob*.85);rect(3,-3,7,4,'#612f7b');rect(7,-4,4,2,'#d186d6');c.restore()
   }
   if(z===2){rect(-9,9+bob*3,7,5,'#222636');rect(2,9-bob*3,7,5,'#222636')}
+  if(u.type==='spider')for(let i=-1;i<=1;i++){
+   rect(-7,2+i*3+bob,4,1,'#ed6180');rect(3,2+i*3-bob,4,1,'#ed6180')
+  }
+  if(u.type==='hexer'||u.type==='wisp')c.translate(0,-2+Math.sin(4*t+u.phase)*2)
   sprite(u.type,0,6*z+bob*2,z,u.flash>t)
-  if(boss){rect(-17,-21,34,3,'#26122a');rect(-17,-21,34*u.hp/u.max,2,'#ff6563')}
+  if(boss){rect(-17,-31,34,3,'#26122a');rect(-17,-31,34*u.hp/u.max,2,'#ff6563')}
  }
  c.restore()
 }
 function clockText(){return [Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')}
-const symbols=['☀','⚔','❄','ϟ','♨','✧','♥','⌛']
+const symbols=['☀','⚔','❄','ϟ','♨','✧','♥','⌛','✹','✧','◈','♠','☄','♦','☠']
 function pine(x,y,h,col){
  rect(x-1,y-h,3,h,col)
  for(let j=0;j<7;j++){
@@ -496,7 +754,7 @@ function titleScene(){
  }
  c.save();c.translate(240,209);c.scale(2,2)
  for(let i=0;i<17;i++)rect(-5-i,-11+i*.35+Math.sin(i*.4+now*4),1,10-i*.5,i%3?'#a92543':'#d23b44')
- sprite('knight',0,0);sprite('blade',8,-1);c.restore()
+ sprite('knight',0,0);sprite('sword',10,-1);c.restore()
  for(let i=0;i<75;i++){
   const x=(i*97+Math.sin(now+i)*6)%480,y=286-(i*43+now*8)%105
   rect(x,y,1+i%2,1+i%2,i%2?'#fda746':'#f65644')
@@ -513,10 +771,22 @@ function draw(){
   sprite(g.chest?'chest':g.heal?'flask':'gem',g.x,y,g.value>1?2:1)
  }
  for(const f of particles){
+  if(f.kind==='curse')continue
   const q=(f.end-t)/f.duration
   c.globalAlpha=Math.min(1,q*3)
   if(f.kind==='ice')circle(f.x,f.y,(1-q)*f.radius,f.color,3)
   if(f.kind==='spark')rect(f.x+f.vx*(1-q),f.y+f.vy*(1-q),2,2,f.color)
+  if(f.kind==='scythe'){
+   for(let j=0;j<3;j++){
+    const a=t*8+j*tau/3
+    sprite('blade',f.x+42*Math.cos(a),f.y+42*Math.sin(a)+3)
+   }
+   circle(f.x,f.y,45,'#ff532f',2);circle(f.x,f.y,45*q,'#ff9062')}
+  if(f.kind==='meteor'){
+   circle(f.x,f.y,f.radius,'#e7bb50')
+   rect(f.x-2+45*q,f.y-130*q,5,30,'#fc673d')
+   rect(f.x-4+45*q,f.y-100*q-4,8,8,'#ffea8a')
+  }
   if(f.kind==='warning'){circle(f.x,f.y,32,f.color,2);circle(f.x,f.y,32*q,f.color)}
   if(f.kind==='flame'){
    rect(f.x-5,f.y-3,10,7,'#d44121');rect(f.x-3,f.y-6+Math.sin(t*20)*3,6,9,'#ffac39');rect(f.x-1,f.y-2,3,5,'#fff3a1')
@@ -531,8 +801,19 @@ function draw(){
  for(const u of mobs)if(Math.abs(u.x-p.x)<260&&Math.abs(u.y-p.y)<170)actor(u)
  for(let i=0;i<60;i++)rect(left+(i*71+Math.sin(t+i)*5)%480,top+288-(i*17+t*8)%288,1,1,Math.sin(t*3+i)>.2?'#e2df9b':'#7ac7b1')
  actor(p)
+ if(gear[9]){
+  const bird=raven()
+  sprite('raven',bird.x,bird.y)
+  for(const side of [-1,1])rect(bird.x+side*5-2,bird.y-6+Math.sin(17*t)*3,4,2,'#73ead9')
+ }
+ if(gear[10]&&t>=p.ward)circle(p.x,p.y-2,16,'#80ffef',1)
+ for(const f of particles)if(f.kind==='curse'){
+  circle(f.x,f.y,5,'#300d27',3);circle(f.x,f.y,4,f.color,3)
+  rect(f.x-2,f.y-2,4,4,'#fff1ae')
+ }
  blades((b,a)=>{c.save();c.translate(Math.round(b.x),Math.round(b.y));c.rotate(a+1.57);sprite('blade',0,5,2);c.restore()})
  for(const b of shots){
+  if(b.color){rect(b.x-2,b.y-2,5,5,b.color);rect(b.x-1,b.y-1,2,2,'white');continue}
   for(let i=4;i>=0;i--)rect(b.x-i*b.vx*.012-2,b.y-i*b.vy*.012-2,4,4,['#ffffbb','#ffbe42','#ff7138','#e14124','#9e3925'][i])
  }
  rect(p.x-11,p.y+12,22,3,'#121524');rect(p.x-10,p.y+13,20*p.hp/p.max,1,'#84f28d')
@@ -544,7 +825,10 @@ function draw(){
  if(t<until){
   c.font='bold 11px monospace';c.textAlign='center';rect(101,9,278,19,'#08111bc9');c.fillStyle='#ffdf99';c.fillText(toast,240,22)
  }
- $('zone').innerHTML='<small>ENDLESS WILDS</small>'+clockText()
+ if($('zone').dataset.second!==String(Math.floor(t))){
+  $('zone').dataset.second=String(Math.floor(t))
+  $('zone').innerHTML='<small>WAVE '+(1+Math.floor(t/30))+'</small>'+clockText()
+ }
  $('health').style.width=100*p.hp/p.max+'%'
  $('life').textContent='♥ '+Math.ceil(p.hp)+' / '+p.max
  $('stats').textContent='LV '+level+' · '+Math.floor(xp)+' / '+need+' XP'
