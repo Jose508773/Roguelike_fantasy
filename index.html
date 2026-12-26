@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thornfall • The Hollow Crown</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#243039,#0c1119 72%);color:#edd9a7;min-height:100vh;display:grid;place-items:center;font:16px Georgia,serif}
+main{width:min(96vw,116vh,1050px);padding:14px 0;text-align:center}
+header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(21px,4vw,38px);margin:0;letter-spacing:.12em;text-shadow:0 3px #060710}
+small,button,footer,section{font: bold clamp(11px,1.45vw,15px) monospace}
+small{color:#89c6ae;letter-spacing:.1em}
+button{background:#1a252c;color:inherit;border:1px solid #796445;padding:9px;cursor:pointer}
+button:hover{background:#354446}
+section{padding:14px 0 10px}
+#life{color:#ff8278}
+#frame{position:relative;border:3px double #ac8955;box-shadow:0 10px 32px #0008}
+canvas{display:block;width:100%;image-rendering:pixelated;touch-action:none}
+#modal{position:absolute;inset:0;background:#080b14dc;display:grid;place-content:center;padding:8px;overflow:auto}
+#modal:empty{display:none}
+h2{margin:6px;font-size:clamp(18px,4vw,34px)}
+#modal button{margin:4px}
+p{margin:10px;color:#fae4af}
+footer{color:#9fafb0;justify-content:center;gap:16px}
+kbd{color:#ebd7a4}
+@media(max-width:640px){footer{gap:5px}p{font-size:14px}}
+</style>
+<main>
+<header><h1>THORNFALL</h1><small id="zone"></small><button id="pause">Ⅱ Menu</button></header>
+<section><span id="life"></span><span id="stats"></span><span id="goal"></span></section>
+<div id="frame"><canvas width="420" height="260" aria-label="Dungeon board. Tap a direction from your knight to step or strike."></canvas><div id="modal"></div></div>
+<p id="log" aria-live="polite"></p>
+<footer><span><kbd>WASD / ↑↓←→</kbd> Move & strike</span><button id="cast">Q · Nova</button><button id="heal">E · Flask</button><button id="wait">Space · Wait</button></footer>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), board=document.querySelector('canvas'), c=board.getContext('2d')
+const rand=n=>Math.floor(Math.random()*n), pick=a=>a[rand(a.length)]
+const dirs=[[1,0],[-1,0],[0,1],[0,-1]], key=(x,y)=>x+21*y
+const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)
+const palette={k:'#101422',s:'#47506b',b:'#8295ac',w:'#dce6dc',i:'#fff7ce',r:'#af324c',R:'#ff6551',g:'#d58b38',y:'#ffdd72',t:'#35bfaa',a:'#93ffda',v:'#8146a1',p:'#e790ec',l:'#638f51',L:'#b4d862'}
+const art={
+knight:[
+'......RRrrr..',
+'.....Rr...rr.',
+'....gggg...r.',
+'...bwwwib....',
+'..bwwwwbbb...',
+'..wwbbbbbs...',
+'..skkkkkks...',
+'..skakakks...',
+'...bwsbsb....',
+'..rrRRrrr....',
+'.wbbswwsbbw..',
+'.bsbsbbssbs..',
+'..rsgyggsr...',
+'.rrsbbbbss...',
+'.r.bs..sb....',
+'..wbb..bbw...'],
+slime:[
+'....aaa....',
+'..aattttt..',
+'.aittttttt.',
+'.atttttttt.',
+'ttktttktttt',
+'ttktttktttt',
+'ltttgtttttl',
+'.lllllllll.'],
+wisp:[
+'..p.....p..',
+'p.vp...pv.p',
+'pvkwwwwwkvp',
+'.vbwiwiwbv.',
+'..wkkwkkw..',
+'..wRRwRRw..',
+'...bwwwb...',
+'..vvbwbvv..',
+'.vpvvgvvpv.',
+'..v.vpv.v..',
+'....v.v....'],
+king:[
+'y....y....y',
+'gy..gyg..yg',
+'gyygyyygyyg',
+'.gggRpRggg.',
+'.vbbbbbbbv.',
+'.bkkkbkkkb.',
+'.byRRbRRyb.',
+'..bsbbbsb.',
+'.ggsvvvsgg.',
+'gypvvyvvpyg',
+'bsvvyRyvvsb',
+'.vvvvyvvvv.',
+'.vpvvvvvpv.',
+'vv.ss.ss.vv',
+'..bbb.bbb..'],
+chest:['.gggyyyggg.','gyrrrrrrryg','ggrrrrrrrgg','yyyyyyyyyyy','grrrgygrrrg','grrrgkgrrrg','grrrgggrrrg','ggggggggggg'],
+flask:['..ggg..','..www..','..bsb..','.wRRRb.','wiRRRRb','wRRRRrb','bRrrrrb','.bbbbb.'],
+shroom:['..RRr..','.RiRRr.','RRRRiRr','rrrgrrr','..iw...','..wb...']}
+function rect(x,y,w,h,color){
+ c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)
+}
+function sprite(name,x,y,z=1,flash=false){
+ const rows=art[name],left=Math.round(x-rows[0].length*z/2),top=y-rows.length*z
+ for(let layer=0;layer<2;layer++)rows.forEach((row,j)=>[...row].forEach((ch,i)=>{
+  if(ch!=='.')rect(left+i*z-1+layer,top+j*z-1+layer,z+2-2*layer,z+2-2*layer,layer?(flash?'white':palette[ch]):palette.k)
+ }))
+}
+let hero,enemies,items,walls,depth,kills,mode,time=0,fx=[],turn,seed
+const names=['Briar Hollow','Mosslight Keep','The Drowned Hall','Violet Crypt','Throne of Ash']
+function newRun(){
+ hero={x:2,y:6,hp:16,max:16,power:3,flasks:2,cd:0,magic:5,delay:6}
+ depth=kills=0
+ floor()
+}
+function open(x,y){return x>0&&x<20&&y>0&&y<12&&!walls.has(key(x,y))}
+function paths(){
+ const queue=[hero], map=new Map([[key(hero.x,hero.y),0]])
+ for(const u of queue)for(const [dx,dy] of dirs){
+  const x=u.x+dx,y=u.y+dy,k=key(x,y)
+  if(open(x,y)&&!map.has(k)){map.set(k,map.get(key(u.x,u.y))+1);queue.push({x,y})}
+ }
+ return map
+}
+function floor(){
+ depth++;mode='play';$('modal').innerHTML='';seed=rand(9999);turn=0;fx=[]
+ Object.assign(hero,{x:2,y:6,cd:0})
+ enemies=[];items=[]
+ do{
+  walls=new Set()
+  for(let i=0;i<12;i++){
+   const x=4+rand(13),y=1+rand(11)
+   for(let j=0;j<3;j++)if(y+j<12&&y+j!==6)walls.add(key(x,y+j))
+  }
+ }while(paths().size+walls.size!==209)
+ function spot(min,max){
+  let p
+  do{p={x:min+rand(max-min+1),y:1+rand(11)}}while(!open(p.x,p.y)||[...items,...enemies,hero].some(u=>!dist(u,p)))
+  return p
+ }
+ if(depth===5)enemies.push({x:16,y:6,type:'king',hp:30,max:30})
+ for(let i=0;i<(depth===5?4:3+depth);i++){
+  const type=i%3===1?'wisp':'slime',hp=type==='wisp'?4+depth:2+depth
+  enemies.push({...spot(7,18),type,hp,max:hp})
+ }
+ items.push({...spot(3,6),type:'chest'},{...spot(8,16),type:'flask'})
+ show('Find the golden chest for a blessing. Defeat every foe to open the arch.')
+}
+function show(msg){
+ $('zone').textContent='0'+depth+' / 05 · '+names[depth-1].toUpperCase()
+ $('life').textContent='♥ '+hero.hp+' / '+hero.max+' HP'
+ $('stats').textContent='⚔ '+hero.power+' ATK   ✦ '+hero.magic+' NOVA'
+ $('goal').textContent=enemies.length?enemies.length+' foes left':'Exit →'
+ $('cast').textContent='Q · Nova '+(hero.cd||'✦')
+ $('heal').textContent='E · Flask ×'+hero.flasks
+ $('log').textContent=msg
+}
+function menu(state,title,desc,choices){
+ mode=state
+ const m=$('modal')
+ m.innerHTML='<h2>'+title+'</h2><p>'+desc+'</p>'
+ for(const [label,fn] of choices){
+  const b=document.createElement('button');b.textContent=label;b.onclick=fn;m.append(b)
+ }
+}
+function resume(){mode='play';$('modal').innerHTML=''}
+$('pause').onclick=()=>{
+ if(mode==='pause')resume()
+ else if(mode==='play')menu('pause','Paused','Step into foes to strike. Nova hits within 3 steps. Flasks restore 8 HP. Red tiles warn of a royal smash.',[['Resume',resume],['Restart run',newRun]])
+}
+function burst(u,color,n=12){
+ for(let i=0;i<n;i++)fx.push({x:u.x*20+10,y:u.y*20+9,t:time,color,dx:rand(33)-16,dy:rand(28)-20})
+}
+function move(u,x,y){
+ Object.assign(u,{fromX:u.x,fromY:u.y,x,y,start:time})
+}
+function hit(u,d){
+ u.hp=Math.max(0,u.hp-d);u.flash=time+120;burst(u,'#ff956d')
+ if(!u.hp&&u!==hero){kills++;enemies.splice(enemies.indexOf(u),1)}
+}
+function act(dx,dy,skill){
+ if(mode!=='play')return
+ let msg='',loot=false
+ if(skill==='nova'){
+  if(hero.cd)return show('Nova needs '+hero.cd+' more turns.')
+  const targets=enemies.filter(u=>dist(u,hero)<=3)
+  if(!targets.length)return show('Move within 3 steps of a foe to cast Nova.')
+  targets.forEach(u=>hit(u,hero.magic))
+  hero.cd=hero.delay+1;fx.push({ring:true,x:hero.x*20+10,y:hero.y*20+10,t:time})
+  msg='Nova struck '+targets.length+'!'
+ }else if(skill==='heal'){
+  if(!hero.flasks||hero.hp===hero.max)return show(hero.flasks?'Already at full health.':'No flasks left.')
+  hero.flasks--;hero.hp=Math.min(hero.max,hero.hp+8);burst(hero,'#82ffbd');msg='Flask used.'
+ }else if(dx||dy){
+  const x=hero.x+dx,y=hero.y+dy
+  if(!open(x,y))return
+  const foe=enemies.find(u=>u.x===x&&u.y===y)
+  if(foe){
+   hit(foe,hero.power);Object.assign(hero,{swing:time+155,dx,dy})
+   msg=foe.hp?'Strike for '+hero.power+'.':'Foe slain.'
+  }else{
+   move(hero,x,y)
+   const item=items.find(u=>!dist(u,hero))
+   if(item){
+    items.splice(items.indexOf(item),1);burst(hero,'#ffdc79')
+    if(item.type==='chest')loot=true
+    else{hero.flasks++;msg='Picked up a flask.'}
+   }
+  }
+ }
+ turn++;hero.cd=Math.max(0,hero.cd-1)
+ const map=paths(),before=hero.hp
+ for(const u of enemies){
+  const d=dist(u,hero)
+  if(u.warn){
+   if(dist(u.warn,hero)===0)hit(hero,5)
+   burst(u.warn,'#fa5840',36);u.warn=null;continue
+  }
+  if(u.type==='king'&&turn%4===0&&d<=5){u.warn={x:hero.x,y:hero.y};msg='Royal smash! Leave the red tile or take 5 damage.';continue}
+  if(d===1){hit(hero,u.type==='king'?3:u.type==='wisp'?2:1);continue}
+  if(d>7&&turn<20||u.type==='slime'&&turn%2)continue
+  const score=p=>map.get(key(p.x,p.y))
+  const next=dirs.map(([a,b])=>({x:u.x+a,y:u.y+b})).filter(p=>score(p)<score(u)&&!enemies.some(v=>!dist(v,p))).sort((a,b)=>score(a)-score(b))[0]
+  if(next)move(u,next.x,next.y)
+ }
+ if(before>hero.hp)msg+=' Lost '+(before-hero.hp)+' HP.'
+ show(msg||(!enemies.length?'The eastern arch is open. Step into the light.':'Reach the arch on the right. Clear the hall to unlock it.'))
+ if(!hero.hp||depth===5&&!enemies.length)return menu('end',hero.hp?'The crown is yours':'Fallen in '+names[depth-1],kills+' foes slain · Depth '+depth+' of 5',[['New run',newRun]])
+ if(!enemies.length&&hero.x===19&&hero.y===6){
+  hero.hp=Math.min(hero.max,hero.hp+4);floor();return
+ }
+ if(loot){
+  function bless(fn){return ()=>{fn();resume();show('Blessing received.')}}
+  menu('loot','A woodland blessing','Choose one for the rest of this run.',[
+   ['Fang · +2 attack',bless(()=>hero.power+=2)],
+   ['Oak · +6 max HP & full heal',bless(()=>hero.hp=hero.max+=6)],
+   ['Star · +4 Nova damage',bless(()=>hero.magic+=4)]])
+ }
+}
+function glow(x,y,r,color){
+ const g=c.createRadialGradient(x,y,0,x,y,r)
+ g.addColorStop(0,color);g.addColorStop(1,'transparent');rect(x-r,y-r,2*r,2*r,g)
+}
+function tile(i,j){
+ const x=i*20,y=j*20,h=Math.abs(Math.floor(Math.sin(seed+key(i,j)*33)*123456)),t=time/220
+ const stone=['#33444a','#37474c','#36484c','#314248','#354548']
+ rect(x,y,20,20,'#23313b')
+ rect(x,y,19,19,stone[h%5]);rect(x+1,y,17,1,'#48585a')
+ for(let a=1;a<6;a++)rect(x+h*a%17,y+(h>>a)%18,2,1,a%2?'#425458':'#293940')
+ if(h%7===0){
+  rect(x+3,y+8,4,1,'#26343b');rect(x+6,y+6,2,2,'#26343b');rect(x+8,y+5,6,1,'#26343b')
+ }
+ if(!open(i,j)){
+  rect(x,y-5,20,25,'#121b29')
+  for(let a=0;a<2;a++){
+   rect(x+1,y+4+a*7,18,6,a?'#273144':'#354056')
+   rect(x+5+h%10,y+4+a*7,1,6,'#192433')
+  }
+  rect(x,y-4,19,10,'#4a5768');rect(x+1,y-4,17,2,'#78848a')
+  rect(x,y+5,19,2,'#141e2b')
+  for(let a=0;a<7;a++){
+   const l=x+(h>>a)%17,b=y-3+(h*a)%7
+   rect(l,b,3,3+h*a%10,'#21433f');rect(l,b,3,3,'#487553');rect(l,b,2,1,'#86a75b')
+  }
+  if(j===0||j===12||i===0||i===20){
+   for(let a=0;a<12;a++){
+    const l=x+h*a%18,b=y+(h>>a)%15
+    rect(l-2,b,7,6,'#10262d');rect(l-2,b-2,6,5,a%2?'#21433f':'#275145');rect(l,b-2,3,1,'#497452')
+   }
+  }else if(h%4===0)sprite('shroom',x+6,y+19)
+ }else if(h%5===0){
+  for(let a=0;a<4;a++){
+   rect(x+3+a*3,y+12-h*a%4,2,3,'#63915e')
+   if(a===2)rect(x+9,y+10-h*a%4,2,2,'#f9c57e')
+  }
+ }
+}
+function draw(now){
+ time=now
+ const t=time/300
+ for(let j=0;j<13;j++)for(let i=0;i<21;i++)tile(i,j)
+ const locked=enemies.length>0
+ rect(378,106,24,34,'#111b29');rect(382,102,16,5,'#111b29')
+ for(let a=0;a<5;a++){
+  rect(375,107+a*7,5,6,'#849298');rect(400,107+a*7,5,6,'#849298')
+  rect(380+a*4,103,3,5,'#adb29d')
+  if(locked)rect(381+a*4,108,2,31,'#62536a')
+ }
+ if(!locked){rect(381,109,18,30,'#62decc');glow(390,125,38,'#87ffebcc')}
+ rect(387,116,6,6,locked?'#f75f54':'#ffffff')
+ for(const x of [30,110,310,390])for(const y of [18,235]){
+  rect(x-3,y,6,8,'#171926');rect(x-4,y,8,2,'#eda84f')
+  rect(x-3,y-7,6,7,'#f45835');rect(x-1,y-10+Math.sin(t*3+x)*2,3,10,'#ffa832')
+  rect(x-1,y-5,3,5,'#fff6b1');glow(x,y-4,38+Math.sin(t+x)*3,'#ff9b3966')
+ }
+ for(const u of enemies)if(u.warn){
+  rect(u.warn.x*20,u.warn.y*20,20,20,'#ff4444ad')
+ }
+ for(const u of items){
+  const x=u.x*20+10,y=u.y*20+13
+  glow(x,y,18,'#ffc75b55');sprite(u.type,x,y+Math.sin(t))
+  rect(x+5,y-12+Math.sin(t)*2,2,2,'#ffeea4')
+ }
+ for(const u of [...enemies,hero]){
+  const f=Math.max(0,1-(time-(u.start??-1000))/130)
+  const x=10+20*(u.x+((u.fromX??u.x)-u.x)*f),y=17+20*(u.y+((u.fromY??u.y)-u.y)*f)
+  const bob=Math.sin(t+u.x)*1.3-3*Math.sin(f*Math.PI)
+  rect(x-7,y-1,14,3,'#162330aa')
+  if(u===hero){
+   glow(x,y-8,25,'#ffd97844')
+   const swing=u.swing>time
+   c.save();c.translate(Math.round(x),Math.round(y-6+bob))
+   c.rotate(swing?Math.atan2(u.dy,u.dx)+1.57:0.32)
+   const a=swing?0:6
+   rect(a-1,-12,3,10,'#47506b');rect(a,-13,1,10,'#fff9d7');rect(a-3,-3,7,2,'#ffbe56')
+   c.restore()
+   sprite('knight',x,y+bob,1,u.flash>time)
+   if(swing)rect(x+u.dx*14,y-7+u.dy*14,4,4,'#fff3bc')
+  }else{
+   const z=u.type==='king'?2:1
+   sprite(u.type,x,y+bob-(u.type==='wisp'?3:0),z,u.flash>time)
+   rect(x-6*z,y-18*z,12*z,2,'#170f22')
+   rect(x-6*z,y-18*z,Math.ceil(12*z*u.hp/u.max),2,'#ff776d')
+  }
+ }
+ fx=fx.filter(p=>time-p.t<350)
+ for(const p of fx){
+  const f=(time-p.t)/350
+  if(p.ring){
+   c.beginPath();c.arc(p.x,p.y,62*f,0,Math.PI*2);c.strokeStyle='#94ffec';c.lineWidth=3;c.stroke()
+  }else rect(p.x+p.dx*f,p.y+p.dy*f+9*f*f,2,2,p.color)
+ }
+ for(let i=0;i<40;i++)rect((i*137+Math.sin(t/3+i)*7+420)%420,(i*53-time/75%260+260)%260,1,2,Math.sin(t+i)>0?'#fff69b':'#8baa66')
+ requestAnimationFrame(draw)
+}
+const keys={w:3,a:1,s:2,d:0,arrowup:3,arrowleft:1,arrowdown:2,arrowright:0}
+document.addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase()
+ if(k==='escape')return $('pause').click()
+ if(mode!=='play'||e.altKey||e.ctrlKey||e.metaKey)return
+ if(k in keys||['q','e',' '].includes(k)){
+  e.preventDefault()
+  if(e.repeat)return
+  if(k in keys)act(...dirs[keys[k]])
+  else act(0,0,{q:'nova',e:'heal'}[k])
+ }
+})
+board.onpointerdown=e=>{
+ const r=board.getBoundingClientRect(),dx=(e.clientX-r.left)*21/r.width-hero.x-.5,dy=(e.clientY-r.top)*13/r.height-hero.y-.5
+ if(Math.abs(dx)>Math.abs(dy))act(Math.sign(dx),0)
+ else act(0,Math.sign(dy))
+}
+$('cast').onclick=()=>act(0,0,'nova')
+$('heal').onclick=()=>act(0,0,'heal')
+$('wait').onclick=()=>act(0,0)
+newRun()
+requestAnimationFrame(draw)
+</script>
+</html>
